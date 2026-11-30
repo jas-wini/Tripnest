@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { nextItineraryActivity } from "@/server/itinerary";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { invitePath } from "@/lib/trip-invite";
@@ -20,9 +22,10 @@ export default async function TripOverview({ params }: { params: Promise<{ tripI
   if (!trip) notFound();
 
   const organizer = trip.role === "organizer";
-  const [result, members] = await Promise.all([
+  const [result, members, nextActivity] = await Promise.all([
     organizer ? getActiveInvite(user.uid, tripId).catch(() => null) : null,
     tripMembers(user.uid, tripId).catch(() => null),
+    nextItineraryActivity(trip.id).catch(() => undefined),
   ]);
   const origin = process.env.TRIPNEST_ORIGIN;
   const url = origin && result?.access === "allowed" && result.invite
@@ -43,6 +46,7 @@ export default async function TripOverview({ params }: { params: Promise<{ tripI
           <ul className={styles.metadata}><li>{trip.destination}</li><li>{dates}</li><li>{trip.currency}</li></ul>
           <nav className={styles.sections} aria-label="Trip sections">
             <a href="#overview" aria-current="page">Overview</a>
+            <Link href={`/trips/${trip.id}/itinerary`}>Itinerary</Link>
             <a href="#members">Members</a>
           </nav>
         </header>
@@ -51,7 +55,14 @@ export default async function TripOverview({ params }: { params: Promise<{ tripI
           <div className={styles.planning}>
             <section className={`${styles.panel} ${styles.activity}`} aria-labelledby="activity-heading">
               <h2 id="activity-heading" className={styles.eyebrow}>Next activity</h2>
-              <strong>Nothing scheduled yet</strong>
+              {nextActivity ? (
+                <>
+                  <strong>{nextActivity.title}</strong>
+                  <p>{tripDates(nextActivity.date, nextActivity.date)} · {nextActivity.time ?? "Anytime"}</p>
+                  {nextActivity.location && <p>{nextActivity.location}</p>}
+                  <Link href={`/trips/${trip.id}/itinerary?day=${nextActivity.date}`}>View in itinerary</Link>
+                </>
+              ) : <strong>{nextActivity === null ? "Nothing scheduled yet" : "Activities are temporarily unavailable"}</strong>}
             </section>
             <section className={styles.panel} aria-labelledby="tasks-heading">
               <h2 id="tasks-heading">Your upcoming tasks</h2>

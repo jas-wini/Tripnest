@@ -5,7 +5,7 @@ Last updated 2026-11-30.
 ## Where work stands
 
 - Development branch `dev` tracks `origin/dev` in the private [jas-wini/Tripnest repository](https://github.com/jas-wini/Tripnest). The responsive My Trips dashboard milestone is `b62b4b3`.
-- The current milestone covers Trip Overview and invitations, including responsive Stitch layouts, recipient-bound email continuations, and shared resend limits.
+- The current milestone is Itinerary, with a shared day-by-day schedule and organizer controls. Trip Overview and invitations were pushed in `e8bc79f`.
 - Tripnest runs as a Next.js App Router application with TypeScript and the Node.js runtime.
 
 ## Implemented
@@ -17,7 +17,8 @@ Last updated 2026-11-30.
 | Trip creation | The form collects name, destination, dates, and currency. Built-in destination suggestions prefill currency and manual entry is supported. Currency is fixed at creation. The server validates dates, then atomically writes the trip, organizer membership, and encrypted initial invite. |
 | Safe retries | The form chooses a stable key from normalized trip details. The API scopes keys to the signed-in user and returns the original result on a matching retry. Reusing a key with changed details returns a conflict. Recovery from pre-removal time-zone fingerprints persists the new key as an alias on the original trip. |
 | My Trips | Responsive desktop and mobile layouts based on Stitch. Shows active memberships with Organizer or Traveler labels. Features an in-progress trip first, then the soonest upcoming trip. Past-only results use the list layout. Pagination preserves the first page’s featured exclusion. Status follows the India Standard Time calendar for every destination. |
-| Trip Overview | Active members can open `/trips/[tripId]` from My Trips and see name, destination, dates, currency, role, and active members in the Stitch layout. The member-scoped API returns an empty task preview and no next activity until planning data is available. |
+| Trip Overview | Active members can open `/trips/[tripId]` from My Trips and see name, destination, dates, currency, role, and active members in the Stitch layout. Overview and its API show the next scheduled activity. The task preview remains empty until Tasks is built. |
+| Itinerary | Active members can view the day-by-day schedule and filter by date. Organizers can add, edit, and remove activities within the trip dates. Activity creation reuses a stable key on retry and returns the original result. Successful activity saves open the date returned by the server without the previous pagination cursor. Later item pages show only dates represented on that page. Overview selects the next activity using the IST calendar and clock. Ideas-based scheduling remains pending. |
 | Invitations | Organizers can copy the reusable invite URL from Trip Overview. Recipients open `/join/[token]` to see the Stitch invitation layout with the trip summary, organizer name, and active member count. They sign in if needed and explicitly join. Firebase email links carry a 24-hour opaque continuation reference. Tripnest resolves it only for the intended verified email and checks that the original invite is still active. Invitees signed in with a different account can switch accounts without losing the reference or seeing the intended email. Invite continuation resends return a uniform acknowledgement and are sent server-side only for the matching recipient of an active reference, with one 30-second cooldown shared by all references for the same invite and recipient. Eligible resends mint a new reference with a full 24-hour window. Active members opening an invite go directly to Trip Overview. Redemption checks that the invite is active and creates or reactivates a traveler membership. Repeated joins reuse the existing membership. The trip appears in the traveler’s My Trips. |
 
 ## Development setup
@@ -31,8 +32,9 @@ Last updated 2026-11-30.
 
 - Production build and TypeScript checks passed for the current feature code. Local HTTP checks exercised protected routes, the valid and revoked join states, limited invite preview, and same-origin enforcement. Chrome fixture checks covered the Overview and Join layouts from 320px to 1280px.
 - Atlas checks verified transaction writes, retry deduplication and legacy aliases, featured ranking and pagination, organizer-only invite access, active-member roster access, concurrent joins, reactivation, revocation rejection, redemption rate limits, and shared resend cooldowns across renewed references. Focused tests verified uniform resend responses and fresh continuation expiry. Synthetic data used for checks was cleaned up.
+- Atlas itinerary checks verified that an invited traveler can read the trip, organizers alone can write, dates stay in range, pagination preserves activity order, and deletion clears only same-trip references. The checks also verified next-activity selection and that concurrent create retries save only one activity. Focused checks verified that off-page dates do not show empty states and that saves open the server-returned date while deletion refreshes in place.
 - The live two-account browser walkthrough is pending. Verify the organizer can copy a link, a second account can open it after signing in, and both accounts see the trip with the correct roles. Record live Google and email-link results separately from the earlier Admin and HTTP checks.
-- Invite rotation, explicit revocation controls, email delivery, planning and tasks, expense ledgers and PDF exports, R2 photo workflows, and production deployment are pending.
+- Invite rotation, explicit revocation controls, email delivery, Ideas and Tasks, expense ledgers and PDF exports, R2 photo workflows, and production deployment are pending.
 
 ## Reference documents
 

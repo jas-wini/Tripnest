@@ -77,11 +77,11 @@ Email sends require an active link. Reuse the same client-generated `requestId` 
 | `PUT /T/ideas/{ideaId}/vote` | Active member | — | `200` with `{ideaId,voteCount,votedByMe:true}`. One vote per member. |
 | `DELETE /T/ideas/{ideaId}/vote` | Active member | — | `200` with `{ideaId,voteCount,votedByMe:false}` |
 | `GET /T/itinerary` | Active member | Pagination and optional inclusive `from,to` dates | `200` itinerary items ordered by date, time, and ID. Untimed items appear first on their day. |
-| `POST /T/itinerary` | Organizer | Required `date` and either `title` or `sourceIdeaId`. Optional `time,location,notes`. | `201` itinerary item |
+| `POST /T/itinerary` | Organizer | Required `date` and `title`. Scheduling from `sourceIdeaId` will be available with Ideas. Optional `time,location,notes`. | `201` itinerary item |
 | `PATCH /T/itinerary/{itemId}` | Organizer | Any of `title,date,time,location,notes` | `200` updated item |
 | `DELETE /T/itinerary/{itemId}` | Organizer | — | `204`. Removes the item and clears references from associated tasks and expenses. |
 
-Ideas return `id,authorId,title,location,estimatedCostMinor,notes,bookingUrl,voteCount,votedByMe,createdAt`, with optional fields omitted when unset. Itinerary items return `id,sourceIdeaId,title,date,time,location,notes` with the same optional-field convention. Scheduling from an idea copies its title, location, and notes where the request omits them. The scheduled date must fall inside the trip's dates. The original idea remains available.
+Ideas return `id,authorId,title,location,estimatedCostMinor,notes,bookingUrl,voteCount,votedByMe,createdAt`, with optional fields omitted when unset. Itinerary items return `id,sourceIdeaId,title,date,time,location,notes` with the same optional-field convention. Scheduling from an idea copies its title, location, and notes where the request omits them. The scheduled date must fall inside the trip's dates. Activity creation requires an `Idempotency-Key` header containing a UUID v4. Keys are scoped to the trip and organizer. A retry with the same details returns the original activity, and a key reused with different details returns `409 IDEMPOTENCY_CONFLICT`. The original idea remains available.
 
 ## 4. Tasks
 

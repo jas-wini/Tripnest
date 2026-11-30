@@ -1,6 +1,7 @@
 import "server-only";
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } from "node:crypto";
 import { MongoServerError, ObjectId, type ClientSession, type Db, type Filter } from "mongodb";
+import { isCalendarDate } from "@/lib/trip-calendar";
 import { normalizeTripInput, type TripInput } from "@/lib/trip-input";
 import { getDatabase, getMongoClient } from "./database";
 
@@ -28,12 +29,6 @@ type Membership = {
 const limits = { name: 100, destination: 150, startDate: 10, endDate: 10, currency: 3 };
 const currencies = new Set(Intl.supportedValuesOf("currency"));
 
-function isDate(value: string) {
-  if (!/^[1-9]\d{3}-\d{2}-\d{2}$/.test(value)) return false;
-  const date = new Date(value);
-  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
-}
-
 export function validateTrip(value: unknown) {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
   const raw = value as Record<string, unknown>;
@@ -47,8 +42,8 @@ export function validateTrip(value: unknown) {
     }
   }
 
-  if (!isDate(input.startDate)) fields.startDate = "Enter a valid start date.";
-  if (!isDate(input.endDate)) fields.endDate = "Enter a valid end date.";
+  if (!isCalendarDate(input.startDate)) fields.startDate = "Enter a valid start date.";
+  if (!isCalendarDate(input.endDate)) fields.endDate = "Enter a valid end date.";
   if (!fields.startDate && !fields.endDate && input.endDate < input.startDate) {
     fields.endDate = "End date must be on or after the start date.";
   }

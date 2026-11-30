@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { tripCalendar } from "@/lib/trip-calendar";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { SignOutButton } from "@/components/auth-button";
@@ -13,15 +14,6 @@ type TripSummary = Awaited<ReturnType<typeof listTrips>>["items"][number];
 const dates = new Intl.DateTimeFormat("en-GB", {
   day: "numeric", month: "long", year: "numeric", timeZone: "UTC",
 });
-
-const dashboardCalendar = new Intl.DateTimeFormat("en-CA", {
-  year: "numeric", month: "2-digit", day: "2-digit", timeZone: "Asia/Kolkata",
-});
-
-function dashboardDate(now: Date) {
-  const parts = Object.fromEntries(dashboardCalendar.formatToParts(now).map(({ type, value }) => [type, value]));
-  return `${parts.year}-${parts.month}-${parts.day}`;
-}
 
 function DateRange({ trip }: { trip: TripSummary }) {
   const start = new Date(trip.startDate);
@@ -88,7 +80,7 @@ export default async function MyTrips({ searchParams }: { searchParams: Promise<
 
   const query = await searchParams;
   const cursor = readPageCursor(query.cursor);
-  const today = dashboardDate(new Date());
+  const today = tripCalendar().date;
   const trips = await loadTrips(user.uid, today, cursor).catch(() => null);
   const featured = trips?.featured;
   const name = user.name || user.email?.split("@")[0] || "Tripnest traveler";
