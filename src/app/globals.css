@@ -1,7 +1,7 @@
 :root {
   color: #352b28;
   background: #f9f1e7;
-  font-family: "DM Sans", system-ui, sans-serif;
+  font-family: "DM Sans Variable", system-ui, sans-serif;
 }
 
 body {
@@ -23,7 +23,7 @@ main {
 h1 {
   max-width: 15ch;
   margin-block: 24px 16px;
-  font-family: "Nunito Sans", system-ui, sans-serif;
+  font-family: "Nunito Sans Variable", system-ui, sans-serif;
   font-size: clamp(36px, 6vw, 64px);
   font-weight: 800;
   line-height: 1.05;
@@ -33,4 +33,28 @@ p {
   max-width: 60ch;
   font-size: 18px;
   line-height: 1.5;
+}
+
+.auth-button {
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 12px;
+  background: #49283e;
+  color: #fffcf7;
+  font: inherit;
+  font-weight: 600;
+}
+
+.auth-button:enabled {
+  cursor: pointer;
+}
+
+.auth-button:focus-visible {
+  outline: 2px solid #49283e;
+  outline-offset: 3px;
+}
+
+.auth-button:disabled {
+  opacity: 0.7;
 }

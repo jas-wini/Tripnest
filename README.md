@@ -4,7 +4,7 @@ Tripnest is a group trip planner. The [architecture](docs/architecture.md) descr
 
 ## Local development
 
-Use Node.js 20.19 or later, as required by the MongoDB driver.
+Use Node.js 22 or later as required by the Firebase Admin SDK. The MongoDB driver requires Node.js 20.19 or later.
 
 ```sh
 npm ci
@@ -15,4 +15,14 @@ Open `http://localhost:3000`. Run `npm run typecheck` and `npm run build` to ver
 
 The scaffold includes a TypeScript App Router, the Node.js runtime, a public starter page, and a server-only MongoDB connection that is created on first use. For database-backed development, copy `.env.example` to `.env.local` and set the Atlas URI.
 
-Firebase sign-in and session exchange, trip and membership workflows, planning, expenses and PDF reports, R2 photo handling, and Resend invitations are specified in the architecture and remain to be implemented.
+## Google and email-link sign-in
+
+1. In the [Firebase console](https://console.firebase.google.com/), create a development project, register a web app, and enable Google under Authentication → Sign-in method. Enable the Email/Password provider and its Email link (passwordless sign-in) option for email links.
+2. Add `localhost` to Authentication → Settings → Authorized domains for local testing. Add the deployed hostname to the corresponding project's authorized domains when deploying.
+3. Copy `.env.example` to `.env.local` and fill in the four `NEXT_PUBLIC_FIREBASE_*` values from the web app configuration. Set `TRIPNEST_ORIGIN` to the exact browser origin, with no trailing slash.
+4. Configure Firebase Admin Application Default Credentials or set both `FIREBASE_ADMIN_CLIENT_EMAIL` and `FIREBASE_ADMIN_PRIVATE_KEY` from the project's service account. Keep these credentials server-side and out of version control.
+5. Restart Next.js, select **Sign in** on the home page, and try **Continue with Google**. For email, request a link, open the message, and confirm the same email address on the sign-in page. Both flows should open **My Trips**. After signing out, opening **My Trips** should redirect to **Sign in**.
+
+Use HTTPS for deployed environments. The session cookie is always Secure and works on localhost in browsers that support the localhost exception.
+
+Trip creation and membership, planning, expenses and PDF reports, R2 photo handling, and Resend invitations remain to be implemented.
