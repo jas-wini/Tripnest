@@ -1,0 +1,36 @@
+:root {
+  color: #352b28;
+  background: #f9f1e7;
+  font-family: "DM Sans", system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  box-sizing: border-box;
+  max-width: 1200px;
+  margin-inline: auto;
+  padding: clamp(64px, 12vw, 160px) 20px;
+}
+
+.brand {
+  color: #49283e;
+  font-weight: 700;
+}
+
+h1 {
+  max-width: 15ch;
+  margin-block: 24px 16px;
+  font-family: "Nunito Sans", system-ui, sans-serif;
+  font-size: clamp(36px, 6vw, 64px);
+  font-weight: 800;
+  line-height: 1.05;
+}
+
+p {
+  max-width: 60ch;
+  font-size: 18px;
+  line-height: 1.5;
+}
