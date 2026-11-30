@@ -197,9 +197,32 @@ export function tripCursor(value: string) {
   return { joinedAt, _id: new ObjectId(value.slice(22)) };
 }
 
-export async function listTrips(uid: string, limit = 20, cursor?: NonNullable<ReturnType<typeof tripCursor>>) {
+const tripMembershipJoin = [
+  { $lookup: { from: "trips", localField: "tripId", foreignField: "_id", as: "trip" } },
+  { $unwind: "$trip" },
+];
+
+export async function featuredTrip(uid: string, today: string) {
+  const db = await getDatabase();
+  const [row] = await db.collection<Membership>("memberships").aggregate<Membership & { trip: Trip }>([
+    { $match: { userId: uid, status: "active" } },
+    ...tripMembershipJoin,
+    { $match: { "trip.endDate": { $gte: today } } },
+    { $sort: { "trip.startDate": 1, "trip.endDate": 1, _id: 1 } },
+    { $limit: 1 },
+  ]).toArray();
+  return row ? summarize(row.trip, row.role) : null;
+}
+
+export async function listTrips(
+  uid: string,
+  limit = 20,
+  cursor?: NonNullable<ReturnType<typeof tripCursor>>,
+  excludeTripId?: string,
+) {
   const db = await getDatabase();
   const match: Filter<Membership> = { userId: uid, status: "active" };
+  if (excludeTripId) match.tripId = { $ne: new ObjectId(excludeTripId) };
   if (cursor) {
     match.$or = [
       { joinedAt: { $lt: cursor.joinedAt } },
@@ -209,8 +232,7 @@ export async function listTrips(uid: string, limit = 20, cursor?: NonNullable<Re
   const rows = await db.collection<Membership>("memberships").aggregate<Membership & { trip: Trip }>([
     { $match: match },
     { $sort: { joinedAt: -1, _id: -1 } },
-    { $lookup: { from: "trips", localField: "tripId", foreignField: "_id", as: "trip" } },
-    { $unwind: "$trip" },
+    ...tripMembershipJoin,
     { $limit: limit + 1 },
   ]).toArray();
   const page = rows.slice(0, limit);

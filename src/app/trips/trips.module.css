@@ -201,25 +201,6 @@
   outline-offset: 3px;
 }
 
-.cards {
-  display: grid;
-  gap: 12px;
-  list-style: none;
-  padding: 0;
-}
-
-.cards li {
-  padding: 18px;
-  border: 1px solid var(--edge);
-  border-radius: 14px;
-  background: var(--paper);
-}
-
-.cards h2,
-.cards p {
-  margin: 0 0 6px;
-}
-
 @media (min-width: 620px) {
   .columns {
     grid-template-columns: repeat(2, minmax(0, 1fr));
