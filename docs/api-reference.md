@@ -8,7 +8,7 @@
 - The API is same-origin under `/api`. In the tables, `/T` abbreviates `/api/trips/{tripId}`. Braced names are path parameters. The SDK and UI use the full paths.
 - JSON requests use `Content-Type: application/json`. Successful JSON responses use `{"data": ...}`. A list uses `{"data":{"items":[],"nextCursor":null}}`. A `204` response has no body. PDF and photo routes return binary bodies.
 - Authenticated requests use the Firebase-backed session cookie. Browser mutations, including session creation and sign-out, require the app's CSRF protection. The server derives identity and permissions from the session and MongoDB. Sensitive responses use `Cache-Control: private, no-store`.
-- Trip and resource IDs are strings representing MongoDB ObjectIds. User IDs are Firebase UIDs. Calendar dates use `YYYY-MM-DD`, itinerary times use `HH:mm` in the trip's IANA time zone, and event timestamps use ISO 8601 UTC.
+- Trip and resource IDs are strings representing MongoDB ObjectIds. User IDs are Firebase UIDs. Calendar dates use `YYYY-MM-DD`, itinerary times use local clock values in `HH:mm`, and event timestamps use ISO 8601 UTC.
 - Monetary values are base-10 strings of integer minor units. For an INR trip, `"120000"` means ₹1,200. The API returns the trip currency with expense totals. Supported category codes are `flights`, `accommodation`, `food`, `transport`, `activities`, and `other`.
 - List routes accept an opaque `cursor` and optional `limit` (proposed default 20, maximum 100). Cursors are scoped to the route, trip, viewer where applicable, and filters. Use a stable ID tie-breaker. Expense and task summaries cover the entire authorized ledger or checklist, independent of pagination.
 - For `PATCH`, omitted properties retain their value. Explicit `null` clears an optional property. IDs, ownership, timestamps, and trip currency are server-managed or immutable after creation. Reject unknown properties.
@@ -46,13 +46,15 @@ Errors use a stable machine-readable code and a message suitable for display. A 
 | `POST /api/session` | Firebase ID token | `{idToken}` | `204` and sets the session cookie |
 | `DELETE /api/session` | Same-origin browser | — | `204` and clears the session cookie |
 | `GET /api/trips` | Signed-in user | Pagination | `200` active trip memberships with trip summaries and the viewer's role |
-| `POST /api/trips` | Signed-in user | `{name,destination,startDate,endDate,timeZone,currency}` | `201` trip summary. Creates organizer membership and initial invite atomically. |
+| `POST /api/trips` | Signed-in user | `{name,destination,startDate,endDate,currency}` | `201` trip summary. Creates organizer membership and initial invite atomically. |
 | `GET /T` | Active member | — | `200` trip overview with confirmed details, viewer's role, next activity or `null`, and a preview of the viewer's upcoming open tasks |
-| `PATCH /T` | Organizer | Any of `name,destination,startDate,endDate,timeZone` | `200` updated trip summary. A date range that strands an itinerary item returns `409`. |
+| `PATCH /T` | Organizer | Any of `name,destination,startDate,endDate` | `200` updated trip summary. A date range that strands an itinerary item returns `409`. |
 | `GET /T/members` | Active member | Pagination | `200` active members with `userId,displayName,role,joinedAt` |
 | `DELETE /T/members/me` | Traveler | — | `204`. Ends shared access and atomically unassigns open tasks. Earlier expenses and photos remain with the trip. Repeating the request as the same former traveler returns `204`. |
 
-A trip summary contains `id,name,destination,startDate,endDate,timeZone,currency,role`. The organizer cannot leave through the traveler endpoint. Former travelers access personal expenses through section 5.
+Trip creation requires an `Idempotency-Key` header with a UUID v4. Retry the same request with the same key to receive the original `201` summary. Keys are scoped to the signed-in user. Reusing a key with different trip details returns `409 IDEMPOTENCY_CONFLICT`.
+
+A trip summary contains `id,name,destination,startDate,endDate,currency,role`. The organizer cannot leave through the traveler endpoint. Former travelers access personal expenses through section 5.
 
 ### Invitations
 

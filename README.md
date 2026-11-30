@@ -25,4 +25,10 @@ The scaffold includes a TypeScript App Router, the Node.js runtime, a public sta
 
 Use HTTPS for deployed environments. The session cookie is always Secure and works on localhost in browsers that support the localhost exception.
 
-Trip creation and membership, planning, expenses and PDF reports, R2 photo handling, and Resend invitations remain to be implemented.
+## Trip creation
+
+Set `MONGODB_URI` in `.env.local` to a transaction-capable Atlas cluster and use a database user with read/write access to `MONGODB_DATABASE` (defaults to `tripnest`). Set `TRIPNEST_INVITE_KEY` to a stable base64-encoded 32-byte secret. Generate it once per environment with `openssl rand -base64 32`. Restart Next.js after updating local configuration.
+
+Sign in, open **Plan a trip**, and submit the form. The trip should appear in **My Trips** with the Organizer role.
+
+Invite sharing and redemption, planning, expenses and PDF reports, R2 photo handling, and Resend invitations remain to be implemented.

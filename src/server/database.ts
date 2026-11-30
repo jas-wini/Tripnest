@@ -5,7 +5,7 @@ const connections = globalThis as typeof globalThis & {
   tripnestMongoConnection?: Promise<MongoClient>;
 };
 
-export async function getDatabase() {
+export async function getMongoClient() {
   const uri = process.env.MONGODB_URI;
   if (!uri) {
     throw new Error("MONGODB_URI is required for database access.");
@@ -16,6 +16,10 @@ export async function getDatabase() {
     throw error;
   });
 
-  const client = await connections.tripnestMongoConnection;
+  return connections.tripnestMongoConnection;
+}
+
+export async function getDatabase() {
+  const client = await getMongoClient();
   return client.db(process.env.MONGODB_DATABASE || "tripnest");
 }

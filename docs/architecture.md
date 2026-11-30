@@ -31,7 +31,7 @@ Use server-side access checks for server-rendered pages, API routes, photo files
 | Collection | Key data and constraints |
 |---|---|
 | `users` | Unique Firebase UID, display name |
-| `trips` | Name, destination, start and end dates, destination time zone, currency |
+| `trips` | Name, destination, start and end dates, currency |
 | `memberships` | Unique `(tripId, userId)`, role, status, joined and left timestamps |
 | `invites` | Trip ID, unique token digest, creation and revocation timestamps. Use a partial unique index for one active invite per trip. |
 | `ideas` | Trip ID, author, title, optional location, estimated cost, notes, and booking link |
@@ -47,7 +47,7 @@ Index the main list queries by trip and sort order. Index personal expenses by o
 ## 4. Trip and planning flows
 
 - **Create and invite.** Validate the destination and inclusive date range. Save the trip, its organizer membership, and initial invite in one transaction. Store a high-entropy invite token as a digest and show the reusable link to the organizer through a protected flow. Keep a server-encrypted copy of the token if the organizer needs to copy the same link later. Rotate the token when replacing the link. Coordinate redemption and revocation through a conditional update to the same invite record in the join transaction so a revoked link cannot admit a new member. Joining again through a valid invite reactivates the existing traveler membership.
-- **Vote and schedule.** Model casting and withdrawing a vote as idempotent operations. Scheduling copies the idea into an editable itinerary item and retains its source ID. Store trip dates and itinerary dates as local calendar dates and use the trip's IANA time zone for time-based display. Serialize itinerary writes and trip date changes through the trip record so concurrent edits preserve the date-range rule.
+- **Vote and schedule.** Model casting and withdrawing a vote as idempotent operations. Scheduling copies the idea into an editable itinerary item and retains its source ID. Store trip dates and itinerary dates as local calendar dates and show itinerary times as entered. Serialize itinerary writes and trip date changes through the trip record so concurrent edits preserve the date-range rule.
 - **Tasks and departure.** Validate that assignees are active trip members and linked itinerary items belong to the trip. Leaving marks the traveler membership inactive and unassigns their open tasks in one transaction. Coordinate task assignment and departure through the assignee's membership record to prevent a concurrent assignment from being left behind. Subsequent shared requests fail membership checks. Existing group expenses and published photos stay with the trip. The former traveler can still view and export their own personal expenses through private history.
 
 ## 5. Expense ledgers and PDF downloads

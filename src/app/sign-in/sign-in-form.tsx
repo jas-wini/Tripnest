@@ -10,6 +10,7 @@ import {
 } from "firebase/auth";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createSession, getClientAuth } from "./firebase-client";
+import { afterSignIn, signInPath } from "./return-path";
 import styles from "./sign-in.module.css";
 
 const emailStorageKey = "tripnest.emailForSignIn";
@@ -49,7 +50,7 @@ function updatePendingLink(link: string) {
   }
 
   if (new URLSearchParams(window.location.search).has("oobCode")) {
-    window.history.replaceState(null, "", "/sign-in");
+    window.history.replaceState(null, "", signInPath(afterSignIn(window.location.search)));
   }
 }
 
@@ -117,7 +118,7 @@ export function SignInForm() {
     try {
       await createSession(await signInWithPopup(getClientAuth(), new GoogleAuthProvider()));
       rememberedEmail("");
-      window.location.replace("/my-trips");
+      window.location.replace(afterSignIn(window.location.search));
     } catch (failure) {
       const code = firebaseCode(failure);
       setError(
@@ -136,7 +137,7 @@ export function SignInForm() {
     setBusy("email");
     try {
       await sendSignInLinkToEmail(getClientAuth(), address, {
-        url: new URL("/sign-in", window.location.origin).href,
+        url: new URL(signInPath(afterSignIn(window.location.search)), window.location.origin).href,
         handleCodeInApp: true,
       });
       rememberedEmail(address);
@@ -192,7 +193,7 @@ export function SignInForm() {
     rememberedEmail("");
     try {
       await createSession(credential);
-      window.location.replace("/my-trips");
+      window.location.replace(afterSignIn(window.location.search));
     } catch {
       setError("Your sign-in link was used, but we couldn’t start your session. Select Email me a sign-in link to request a fresh link.");
       setBusy(null);

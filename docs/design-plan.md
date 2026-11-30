@@ -12,11 +12,11 @@ Acceptance scenarios are cited as **AC1–AC8** (PRD §7).
 
 These change what goes on screens. Each has a suggested default so work can start.
 
-**Decided 2026-11-30:** the user approved the suggested defaults for **D1–D4** (time zone and currency derived from the destination and editable, currency locked after creation; Google + email-link sign-in; PRD section names and Organizer/Traveler wording only; oat seamless header across the signed-in app, no left sidebar). D5–D8 still use their suggested defaults until the user says otherwise.
+**Decided 2026-11-30:** the user approved the suggested defaults for **D1–D4** (currency prefilled from a destination suggestion and locked after creation; Google + email-link sign-in; PRD section names and Organizer/Traveler wording only; oat seamless header across the signed-in app, no left sidebar). D5–D8 still use their suggested defaults until the user says otherwise.
 
 | # | Decision | Why it matters | Suggested default |
 |---|---|---|---|
-| D1 | **How are the trip's time zone and currency picked?** The API requires both at creation; the PRD form asks only name, destination and dates. | Create Trip form, every date/time and amount display. | Derive both from the chosen destination (place search), show them as editable fields prefilled. Currency locked after creation (per architecture); time zone editable by organizer. |
+| D1 | **How is the trip’s currency picked?** The API requires a currency at creation; the PRD form asks only name, destination and dates. | Create Trip form and amount display. | Prefill currency when a built-in destination is selected. Allow manual selection or changes before creation. |
 | D2 | **Sign-in methods** (architecture leaves Firebase providers open). | Sign-in screen layout. | Google + email link (passwordless). |
 | D3 | **Signed-in app navigation.** The Dark Plum My Trips shows "Shared Vault", "Saved Spots", "Reservations", "Nest Ledger", "Curator", "Journal" — none are in the PRD. | Global header and in-trip nav on every screen. | Global header: Tripnest logo, My Trips, Personal expense history, avatar menu. In-trip tabs: Overview · Ideas · Itinerary · Tasks · Expenses · Photos · People. Roles say "Organizer" / "Traveler". Use the Oat Seamless header style (oat bar, cream pill buttons) rather than the My Trips dark-plum pill nav, or confirm the plum pill is wanted. |
 | D4 | **Header style for the signed-in app.** Landing uses the oat seamless header; My Trips uses a different top bar + left sidebar. | Consistency across all screens. | Oat seamless header everywhere; drop the left sidebar on desktop in favour of in-trip tabs (sidebar becomes a phone bottom bar or tab scroller). |
@@ -60,7 +60,7 @@ Each screen needs **desktop + phone**. States to draw are listed per screen; "Or
 | ID | Screen | Key states | Components | AC |
 |---|---|---|---|---|
 | B1 | **My Trips** (done: Dark Plum, needs nav/wording fix per D3) | Empty (first trip CTA), one trip, many trips, loading skeleton, phone | Trip cards, role chips, Create trip button | AC1 |
-| B2 | **Create trip** (page or modal) | Empty form, validation (end before start, missing fields), time zone/currency fields per D1, submitting, server error | Form fields, date range picker | AC1 |
+| B2 | **Create trip** (page or modal) | Empty form, validation (end before start, missing fields), currency field per D1, submitting, server error | Form fields, date range picker | AC1 |
 | B3 | **Trip created — share invite** | Invite link shown with Copy, Email invite, Go to trip | Copy field, success banner | AC1 |
 | B4 | **Personal expense history** (`/api/me/personal-expenses`) | List of trips with ledgers incl. former trips ("You left this trip"), empty, loading | Trip rows with membership state | AC8 |
 
@@ -83,7 +83,7 @@ Each screen needs **desktop + phone**. States to draw are listed per screen; "Or
 
 | ID | Screen | Key states | Components | AC |
 |---|---|---|---|---|
-| E1 | **Itinerary day-by-day** | Empty days, untimed items first, times in trip local time with zone label, Org has add/edit/remove, Trav read-only, loading, phone | Day sections, item rows | AC2, AC7, AC8 |
+| E1 | **Itinerary day-by-day** | Empty days, untimed items first, times in trip local time, Org has add/edit/remove, Trav read-only, loading, phone | Day sections, item rows | AC2, AC7, AC8 |
 | E2 | **Add / edit item** (organizer) | Add direct (e.g. hotel check-in), edit, date out of range, remove confirm (warns linked tasks/expenses get unlinked) | Form, confirm dialog | AC2, AC7 |
 | E3 | **Item detail** | Linked tasks and expenses, source idea | Detail sheet | AC2 |
 

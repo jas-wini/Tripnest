@@ -1,0 +1,227 @@
+.screen {
+  min-height: 100svh;
+  --plum: #49283e;
+  --paper: #fffcf7;
+  --edge: #e5dcce;
+}
+
+.header {
+  border-bottom: 1px solid var(--edge);
+  background: #fbf7f0;
+}
+
+.header > div {
+  box-sizing: border-box;
+  width: min(100%, 1152px);
+  min-height: 68px;
+  margin-inline: auto;
+  padding-inline: clamp(20px, 4vw, 40px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.brand {
+  color: var(--plum);
+  font: 800 24px "Nunito Sans Variable", system-ui, sans-serif;
+  text-decoration: none;
+}
+
+.content {
+  width: min(100%, 820px);
+  padding: clamp(24px, 5vw, 64px) 20px;
+}
+
+.content h1 {
+  max-width: none;
+  margin: 16px 0 8px;
+  font-size: clamp(32px, 5vw, 48px);
+}
+
+.content > p {
+  margin: 0 0 24px;
+  color: #685a55;
+}
+
+.back {
+  color: var(--plum);
+  font-weight: 700;
+}
+
+.form {
+  padding: clamp(20px, 4vw, 36px);
+  border: 1px solid var(--edge);
+  border-radius: 20px;
+  background: var(--paper);
+}
+
+.form fieldset {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.form label {
+  display: block;
+  font-weight: 700;
+}
+
+.form > fieldset > label:not(:first-child),
+.columns,
+.defaults {
+  margin-top: 14px;
+}
+
+.form small {
+  color: #685a55;
+}
+
+.form input,
+.form select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  padding: 8px 12px;
+  border: 1px solid #dacec1;
+  border-radius: 10px;
+  background: white;
+  color: inherit;
+  font: inherit;
+}
+
+.form [aria-invalid="true"] {
+  border-color: #9b302a;
+}
+
+.destination {
+  position: relative;
+}
+
+.suggestions {
+  position: absolute;
+  z-index: 1;
+  inset-inline: 0;
+  top: 100%;
+  padding: 4px;
+  margin: 4px 0 0;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--paper);
+  box-shadow: 0 10px 24px #49283e22;
+  list-style: none;
+}
+
+.suggestions button {
+  width: 100%;
+  min-height: 44px;
+  padding-inline: 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--plum);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.suggestions button:hover,
+.suggestions button:focus-visible {
+  background: #f4e9ec;
+}
+
+.columns {
+  display: grid;
+  gap: 14px;
+}
+
+.columns label {
+  margin-bottom: 8px;
+}
+
+.defaults {
+  padding: 14px;
+  border-radius: 12px;
+  background: #f6eee6;
+}
+
+.defaults label,
+.defaults select {
+  margin-bottom: 8px;
+}
+
+.error {
+  display: block;
+  color: #842a22;
+  font-size: 14px;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.primary,
+.secondary {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--plum);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.primary {
+  border-color: transparent;
+  background: var(--plum);
+  color: var(--paper);
+  cursor: pointer;
+}
+
+.primary:disabled {
+  opacity: .65;
+}
+
+.screen :focus-visible {
+  outline: 2px solid var(--plum);
+  outline-offset: 3px;
+}
+
+.cards {
+  display: grid;
+  gap: 12px;
+  list-style: none;
+  padding: 0;
+}
+
+.cards li {
+  padding: 18px;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  background: var(--paper);
+}
+
+.cards h2,
+.cards p {
+  margin: 0 0 6px;
+}
+
+@media (min-width: 620px) {
+  .columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

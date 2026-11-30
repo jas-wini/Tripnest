@@ -44,7 +44,7 @@ export default function Home() {
             <p className={styles.eyebrow}>A collaborative travel notebook</p>
             <h1 id="home-title">A little planning.<br /><span>A whole trip together.</span></h1>
             <p className={styles.intro}>Pick your dates, invite your people, and keep the itinerary, tasks, expenses, and photos in one place.</p>
-            <Link href="/my-trips" className={styles.plan} prefetch={false}>
+            <Link href="/trips/new" className={styles.plan} prefetch={false}>
               Plan a trip
               <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M14 5l7 7-7 7m7-7H3" />
