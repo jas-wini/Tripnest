@@ -1,10 +1,17 @@
 export const newTripPath = "/trips/new";
 
+function allowedDestination(destination: string | null): destination is string {
+  return destination === newTripPath || (
+    destination !== null && /^\/(?:trips\/[0-9a-f]{24}|(?:join|continue-invite)\/[A-Za-z0-9_-]{43})$/i.test(destination)
+  );
+}
+
 export function signInPath(destination: string | null = null) {
-  if (destination !== newTripPath) return "/sign-in";
-  return "/sign-in?" + new URLSearchParams({ next: newTripPath });
+  if (!allowedDestination(destination)) return "/sign-in";
+  return "/sign-in?" + new URLSearchParams({ next: destination });
 }
 
 export function afterSignIn(search: string) {
-  return new URLSearchParams(search).get("next") === newTripPath ? newTripPath : "/my-trips";
+  const destination = new URLSearchParams(search).get("next");
+  return allowedDestination(destination) ? destination : "/my-trips";
 }

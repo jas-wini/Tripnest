@@ -1,6 +1,6 @@
 import "server-only";
-import { createCipheriv, createHash, randomBytes } from "node:crypto";
-import { MongoServerError, ObjectId, type Filter } from "mongodb";
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } from "node:crypto";
+import { MongoServerError, ObjectId, type ClientSession, type Db, type Filter } from "mongodb";
 import { normalizeTripInput, type TripInput } from "@/lib/trip-input";
 import { getDatabase, getMongoClient } from "./database";
 
@@ -22,6 +22,7 @@ type Membership = {
   status: "active" | "left";
   joinedAt: Date;
   writeRevision: number;
+  leftAt?: Date;
 };
 
 const limits = { name: 100, destination: 150, startDate: 10, endDate: 10, currency: 3 };
@@ -61,12 +62,16 @@ function summarize(trip: TripInput & { _id: ObjectId }, role: Role) {
   return { id: _id.toHexString(), name, destination, startDate, endDate, currency, role };
 }
 
-function initialInvite(tripId: ObjectId, userId: string, createdAt: Date) {
+function inviteEncryptionKey() {
   const key = Buffer.from(process.env.TRIPNEST_INVITE_KEY ?? "", "base64");
   if (key.length !== 32) throw new Error("TRIPNEST_INVITE_KEY must be a base64-encoded 32-byte key.");
+  return key;
+}
+
+function initialInvite(tripId: ObjectId, userId: string, createdAt: Date) {
   const token = randomBytes(32).toString("base64url");
   const iv = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", key, iv);
+  const cipher = createCipheriv("aes-256-gcm", inviteEncryptionKey(), iv);
   cipher.setAAD(Buffer.from(tripId.toHexString()));
   const ciphertext = Buffer.concat([cipher.update(token, "utf8"), cipher.final()]);
   return {
@@ -80,10 +85,20 @@ function initialInvite(tripId: ObjectId, userId: string, createdAt: Date) {
   };
 }
 
+type TripUser = { uid: string; name?: string; email?: string };
+
+async function ensureTripUser(db: Db, user: TripUser, now: Date, session: ClientSession) {
+  await db.collection<{ _id: string }>("users").updateOne(
+    { _id: user.uid },
+    { $setOnInsert: { displayName: user.name || user.email?.split("@")[0] || "Tripnest traveler", createdAt: now, updatedAt: now } },
+    { upsert: true, session },
+  );
+}
+
 let indexes: Promise<unknown> | undefined;
 
 export async function createTrip(
-  user: { uid: string; name?: string; email?: string },
+  user: TripUser,
   input: TripInput,
   submissionKey: string,
   pendingKeys: string[] = [],
@@ -169,11 +184,7 @@ export async function createTrip(
 
     await client.withSession((session) => session.withTransaction(async () => {
       await trips.insertOne(trip, { session });
-      await db.collection<{ _id: string }>("users").updateOne(
-        { _id: user.uid },
-        { $setOnInsert: { displayName: user.name || user.email?.split("@")[0] || "Tripnest traveler", createdAt: now, updatedAt: now } },
-        { upsert: true, session },
-      );
+      await ensureTripUser(db, user, now, session);
       await db.collection<Membership>("memberships").insertOne({
         _id: new ObjectId(), tripId: trip._id, userId: user.uid, role: "organizer",
         status: "active", joinedAt: now, writeRevision: 0,
@@ -243,4 +254,267 @@ export async function listTrips(
       ? last.joinedAt.getTime().toString(16).padStart(22, "0") + last._id.toHexString()
       : null,
   };
+}
+
+
+export async function getTripForMember(uid: string, id: string) {
+  if (!/^[0-9a-f]{24}$/i.test(id)) return null;
+
+  const db = await getDatabase();
+  const [row] = await db.collection<Membership>("memberships").aggregate<Membership & { trip: Trip }>([
+    { $match: { tripId: new ObjectId(id), userId: uid, status: "active" } },
+    ...tripMembershipJoin,
+    { $limit: 1 },
+  ]).toArray();
+  return row ? summarize(row.trip, row.role) : null;
+}
+
+type Invite = {
+  tripId: ObjectId;
+  tokenDigest: string;
+  encryptedToken?: string;
+  status: "active" | "revoked";
+  createdAt: Date;
+  writeRevision: number;
+};
+
+function decryptInvite(tripId: ObjectId, encryptedToken: string) {
+  const encoded = Buffer.from(encryptedToken, "base64url");
+  const decipher = createDecipheriv("aes-256-gcm", inviteEncryptionKey(), encoded.subarray(0, 12));
+  decipher.setAAD(Buffer.from(tripId.toHexString()));
+  decipher.setAuthTag(encoded.subarray(12, 28));
+  return Buffer.concat([decipher.update(encoded.subarray(28)), decipher.final()]).toString("utf8");
+
+}
+
+export async function getActiveInvite(uid: string, id: string) {
+  const trip = await getTripForMember(uid, id);
+  if (!trip) return { access: "missing" } as const;
+  if (trip.role !== "organizer") return { access: "forbidden" } as const;
+
+  const db = await getDatabase();
+  const invite = await db.collection<Invite>("invites").findOne({ tripId: new ObjectId(id), status: "active" });
+  if (!invite?.encryptedToken) return { access: "allowed", invite: null } as const;
+
+  const token = decryptInvite(invite.tripId, invite.encryptedToken);
+  return { access: "allowed", invite: { token, createdAt: invite.createdAt } } as const;
+}
+
+export class InviteRateLimit extends Error {
+  constructor(public retryAfter: number) {
+    super("Too many invite attempts.");
+  }
+}
+
+export async function redeemInvite(user: TripUser, token: string, now = new Date()) {
+  const db = await getDatabase();
+  const client = await getMongoClient();
+  const windowMs = 10 * 60 * 1000;
+  const windowStart = Math.floor(now.getTime() / windowMs) * windowMs;
+  const attempts = await db.collection<{ _id: string; windowStart: number; count: number }>("inviteRedemptionLimits").findOneAndUpdate(
+    { _id: user.uid },
+    [{ $set: {
+      windowStart,
+      count: { $cond: [
+        { $eq: ["$windowStart", windowStart] },
+        { $min: [21, { $add: ["$count", 1] }] },
+        1,
+      ] },
+    } }],
+    { upsert: true, returnDocument: "after" },
+  );
+  if (attempts && attempts.count > 20) {
+    throw new InviteRateLimit(Math.ceil((windowStart + windowMs - now.getTime()) / 1000));
+  }
+
+  const tokenDigest = createHash("sha256").update(token).digest("hex");
+  return client.withSession((session) => session.withTransaction(async () => {
+    const invite = await db.collection<Invite>("invites").findOneAndUpdate(
+      { tokenDigest, status: "active" },
+      { $inc: { writeRevision: 1 } },
+      { session },
+    );
+    if (!invite) return null;
+
+    const trip = await db.collection<Trip>("trips").findOne({ _id: invite.tripId }, { session });
+    if (!trip) return null;
+    const memberships = db.collection<Membership>("memberships");
+    const selector = { tripId: trip._id, userId: user.uid };
+    const membership = await memberships.findOne(selector, { session });
+    if (membership?.status === "active") return summarize(trip, membership.role);
+
+    await ensureTripUser(db, user, now, session);
+    if (membership) {
+      await memberships.updateOne(
+        { _id: membership._id },
+        { $set: { status: "active", joinedAt: now }, $unset: { leftAt: "" }, $inc: { writeRevision: 1 } },
+        { session },
+      );
+    } else {
+      await memberships.insertOne({
+        _id: new ObjectId(), ...selector, role: "traveler", status: "active", joinedAt: now, writeRevision: 0,
+      }, { session });
+    }
+    return summarize(trip, membership?.role ?? "traveler");
+  }, { writeConcern: { w: "majority" } }));
+}
+
+export async function invitePreview(token: string) {
+  const db = await getDatabase();
+  const tokenDigest = createHash("sha256").update(token).digest("hex");
+  const [preview] = await db.collection<Invite>("invites").aggregate<{
+    tripId: string;
+    name: string;
+    destination: string;
+    startDate: string;
+    endDate: string;
+    organizer?: string;
+    memberCount: number;
+  }>([
+    { $match: { tokenDigest, status: "active" } },
+    { $limit: 1 },
+    ...tripMembershipJoin,
+    { $lookup: { from: "users", localField: "createdBy", foreignField: "_id", as: "organizer" } },
+    { $lookup: {
+      from: "memberships", localField: "tripId", foreignField: "tripId", as: "members",
+      pipeline: [{ $match: { status: "active" } }, { $count: "count" }],
+    } },
+    { $project: {
+      _id: 0,
+      tripId: { $toString: "$tripId" },
+      name: "$trip.name", destination: "$trip.destination",
+      startDate: "$trip.startDate", endDate: "$trip.endDate",
+      organizer: { $first: "$organizer.displayName" },
+      memberCount: { $ifNull: [{ $first: "$members.count" }, 0] },
+    } },
+  ]).toArray();
+  return preview ?? null;
+}
+
+export async function tripMembers(uid: string, tripId: string) {
+  if (!/^[0-9a-f]{24}$/i.test(tripId)) return [];
+  const db = await getDatabase();
+  return db.collection<Membership>("memberships").aggregate<{
+    userId: string;
+    role: Role;
+    displayName?: string;
+  }>([
+    { $match: { tripId: new ObjectId(tripId), userId: uid, status: "active" } },
+    { $limit: 1 },
+    { $lookup: {
+      from: "memberships", localField: "tripId", foreignField: "tripId", as: "members",
+      pipeline: [
+        { $match: { status: "active" } },
+        { $sort: { role: 1, joinedAt: 1, _id: 1 } },
+        { $lookup: { from: "users", localField: "userId", foreignField: "_id", as: "profile" } },
+        { $project: { _id: 0, userId: 1, role: 1, displayName: { $first: "$profile.displayName" } } },
+      ],
+    } },
+    { $unwind: "$members" },
+    { $replaceWith: "$members" },
+  ]).toArray();
+}
+
+
+type InviteContinuation = {
+  _id: string;
+  tokenDigest: string;
+  recipientDigest: string;
+  expiresAt: Date;
+};
+type InviteResendCooldown = { _id: string; nextAllowedAt: Date };
+
+function continuationRecipientDigest(email: string) {
+  return createHmac("sha256", inviteEncryptionKey())
+    .update("tripnest-invite-recipient:")
+    .update(email.trim().toLowerCase())
+    .digest("hex");
+}
+
+let continuationIndex: Promise<string> | undefined;
+let inviteResendCooldownIndex: Promise<string> | undefined;
+
+async function storeInviteContinuation(db: Db, details: Omit<InviteContinuation, "_id" | "expiresAt">, now: Date) {
+  const reference = randomBytes(32).toString("base64url");
+  await db.collection<InviteContinuation>("inviteContinuations").insertOne({
+    ...details,
+    _id: createHash("sha256").update(reference).digest("hex"),
+    expiresAt: new Date(now.getTime() + 24 * 60 * 60 * 1000),
+  });
+  return reference;
+}
+
+export async function createInviteContinuation(token: string, email: string) {
+  const db = await getDatabase();
+  const tokenDigest = createHash("sha256").update(token).digest("hex");
+  const invite = await db.collection<Invite>("invites").findOne({ tokenDigest, status: "active" });
+  if (!invite?.encryptedToken) return null;
+
+  const references = db.collection<InviteContinuation>("inviteContinuations");
+  continuationIndex ??= references.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }).catch((error: unknown) => {
+    continuationIndex = undefined;
+    throw error;
+  });
+  await continuationIndex;
+
+  return storeInviteContinuation(db, {
+    tokenDigest,
+    recipientDigest: continuationRecipientDigest(email),
+  }, new Date());
+}
+
+async function activeInviteContinuation(reference: string) {
+  const db = await getDatabase();
+  const pending = await db.collection<InviteContinuation>("inviteContinuations").findOne({
+    _id: createHash("sha256").update(reference).digest("hex"),
+    expiresAt: { $gt: new Date() },
+  });
+  if (!pending?.recipientDigest) return null;
+  const invite = await db.collection<Invite>("invites").findOne({ tokenDigest: pending.tokenDigest, status: "active" });
+  if (!invite?.encryptedToken) return null;
+  return { pending, tripId: invite.tripId, encryptedToken: invite.encryptedToken };
+}
+
+export async function refreshInviteContinuationForResend(reference: string, email: string) {
+  const continuation = await activeInviteContinuation(reference);
+  if (!continuation || continuation.pending.recipientDigest !== continuationRecipientDigest(email)) return null;
+
+  const pending = continuation.pending;
+  const db = await getDatabase();
+  const cooldowns = db.collection<InviteResendCooldown>("inviteResendCooldowns");
+  inviteResendCooldownIndex ??= cooldowns.createIndex({ nextAllowedAt: 1 }, { expireAfterSeconds: 0 }).catch((error: unknown) => {
+    inviteResendCooldownIndex = undefined;
+    throw error;
+  });
+  await inviteResendCooldownIndex;
+
+  const now = new Date();
+  if (pending.expiresAt <= now) return null;
+  const cooldownId = `${pending.tokenDigest}:${pending.recipientDigest}`;
+  try {
+    // A live cooldown fails the filter, so the upsert collides with the existing ID.
+    await cooldowns.updateOne(
+      { _id: cooldownId, nextAllowedAt: { $lte: now } },
+      { $set: { nextAllowedAt: new Date(now.getTime() + 30_000) } },
+      { upsert: true },
+    );
+  } catch (error) {
+    if (error instanceof MongoServerError && error.code === 11000) return null;
+    throw error;
+  }
+
+  return storeInviteContinuation(db, {
+    tokenDigest: pending.tokenDigest,
+    recipientDigest: pending.recipientDigest,
+  }, now);
+}
+
+export async function resolveInviteContinuation(reference: string, user: { email?: string; email_verified?: boolean }) {
+  const continuation = await activeInviteContinuation(reference);
+  if (!continuation) return { status: "unavailable" } as const;
+  const { pending, tripId, encryptedToken } = continuation;
+  if (!user.email || user.email_verified !== true || pending.recipientDigest !== continuationRecipientDigest(user.email)) {
+    return { status: "wrong-account" } as const;
+  }
+  return { status: "ready", token: decryptInvite(tripId, encryptedToken) } as const;
 }

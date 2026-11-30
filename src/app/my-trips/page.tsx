@@ -145,6 +145,7 @@ export default async function MyTrips({ searchParams }: { searchParams: Promise<
                 <div className={styles.cardTop}><span>{featured.destination}</span><Role trip={featured} /></div>
                 <h3>{featured.name}</h3>
                 <DateRange trip={featured} />
+                <Link className={styles.openTrip} href={`/trips/${featured.id}`}>Open trip<span className={styles.srOnly}>: {featured.name}</span></Link>
               </div>
             </article>
           </section>
@@ -164,6 +165,7 @@ export default async function MyTrips({ searchParams }: { searchParams: Promise<
                     <div className={styles.cardTop}><span>{trip.destination}</span><Role trip={trip} /></div>
                     <h3>{trip.name}</h3>
                     <DateRange trip={trip} />
+                    <Link className={styles.openTrip} href={`/trips/${trip.id}`}>Open trip<span className={styles.srOnly}>: {trip.name}</span></Link>
                   </div>
                 </li>
               ))}

@@ -31,4 +31,6 @@ Set `MONGODB_URI` in `.env.local` to a transaction-capable Atlas cluster and use
 
 Sign in, open **Plan a trip**, and submit the form. The trip should appear in **My Trips** with the Organizer role.
 
-Invite sharing and redemption, planning, expenses and PDF reports, R2 photo handling, and Resend invitations remain to be implemented.
+Organizers can copy the active invite from Trip Overview. A signed-in recipient can join from that link and open the trip as a Traveler.
+
+Invite rotation and email delivery, planning, expenses and PDF reports, R2 photo handling, and Resend invitations remain to be implemented.

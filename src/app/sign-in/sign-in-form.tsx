@@ -9,6 +9,7 @@ import {
   signInWithPopup,
 } from "firebase/auth";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { inviteContinuationPath, inviteTokenPattern } from "@/lib/trip-invite";
 import { createSession, getClientAuth } from "./firebase-client";
 import { afterSignIn, signInPath } from "./return-path";
 import styles from "./sign-in.module.css";
@@ -68,6 +69,8 @@ function GoogleMark() {
 export function SignInForm() {
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState("");
+  const [sentInviteReference, setSentInviteReference] = useState("");
+  const [resendRequested, setResendRequested] = useState(false);
   const [remaining, setRemaining] = useState(0);
   const [retryAt, setRetryAt] = useState(0);
   const [emailLink, setEmailLink] = useState("");
@@ -116,7 +119,11 @@ export function SignInForm() {
     setInvalidEmail(false);
     setBusy("google");
     try {
-      await createSession(await signInWithPopup(getClientAuth(), new GoogleAuthProvider()));
+      const provider = new GoogleAuthProvider();
+      if (afterSignIn(window.location.search).toLowerCase().startsWith("/continue-invite/")) {
+        provider.setCustomParameters({ prompt: "select_account" });
+      }
+      await createSession(await signInWithPopup(getClientAuth(), provider));
       rememberedEmail("");
       window.location.replace(afterSignIn(window.location.search));
     } catch (failure) {
@@ -132,16 +139,48 @@ export function SignInForm() {
     }
   }
 
-  async function sendLink(address: string) {
+  async function sendLink(address: string, savedReference = "") {
     setError("");
     setBusy("email");
     try {
-      await sendSignInLinkToEmail(getClientAuth(), address, {
-        url: new URL(signInPath(afterSignIn(window.location.search)), window.location.origin).href,
-        handleCodeInApp: true,
-      });
+      let destination = afterSignIn(window.location.search);
+      let reference = savedReference || (destination.toLowerCase().startsWith("/continue-invite/")
+        ? destination.slice("/continue-invite/".length)
+        : "");
+      const resendInvite = !!reference;
+      const joinInvite = !resendInvite && destination.toLowerCase().startsWith("/join/");
+      if (joinInvite || resendInvite) {
+        const response = await fetch("/api/invites/continuation", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(joinInvite
+            ? { token: destination.slice("/join/".length), email: address }
+            : { reference, email: address }),
+        });
+        if (response.status === 410) {
+          setError("This invite is unavailable. Ask the organizer for a fresh link.");
+          return;
+        }
+        if (!response.ok) throw new Error("Could not preserve the invitation.");
+        if (joinInvite) {
+          const { data } = await response.json();
+          if (typeof data?.reference !== "string" || !inviteTokenPattern.test(data.reference)) {
+            throw new Error("Invalid invitation continuation.");
+          }
+          reference = data.reference;
+          destination = inviteContinuationPath(reference);
+        }
+      }
+      if (!resendInvite) {
+        await sendSignInLinkToEmail(getClientAuth(), address, {
+          url: new URL(signInPath(destination), window.location.origin).href,
+          handleCodeInApp: true,
+        });
+      }
       rememberedEmail(address);
       setSentTo(address);
+      setSentInviteReference(reference);
+      setResendRequested(resendInvite);
       setRemaining(resendDelay);
       setRetryAt(Date.now() + resendDelay * 1000);
     } catch (failure) {
@@ -205,10 +244,14 @@ export function SignInForm() {
       <section className={styles.card} aria-labelledby="check-email-title">
         <span className={styles.envelope} aria-hidden="true">✉</span>
         <h1 id="check-email-title" ref={heading} tabIndex={-1}>Check your email</h1>
-        <p>We sent a sign-in link to <strong>{sentTo}</strong>.</p>
+        {resendRequested ? (
+          <p>If the address matches an active invitation, a sign-in link will be sent. If it doesn’t arrive, reopen the original trip invite.</p>
+        ) : (
+          <p>We sent a sign-in link to <strong>{sentTo}</strong>.</p>
+        )}
         {error && <p className={styles.error} role="alert">{error}</p>}
         <div className={styles.actions}>
-          <button className={styles.secondary} type="button" disabled={remaining > 0 || busy !== null} onClick={() => void sendLink(sentTo)}>
+          <button className={styles.secondary} type="button" disabled={remaining > 0 || busy !== null} onClick={() => void sendLink(sentTo, sentInviteReference)}>
             {busy === "email" ? "Sending…" : "Resend link"}
           </button>
           {remaining > 0 && <span>Available in {remaining}s</span>}
