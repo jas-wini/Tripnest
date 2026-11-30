@@ -76,6 +76,7 @@ export default async function ItineraryPage({ params, searchParams }: {
             </ul>
             <nav className={`${shell.sections} ${styles.tabs}`} aria-label="Trip sections">
               <Link href={`/trips/${trip.id}`}>Overview</Link>
+              <Link href={`/trips/${trip.id}/ideas`}>Ideas</Link>
               <Link href={path} aria-current="page">Itinerary</Link>
             </nav>
           </div>

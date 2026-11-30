@@ -1,5 +1,6 @@
 export type ItineraryItem = {
   id: string;
+  sourceIdeaId?: string;
   title: string;
   date: string;
   time?: string;

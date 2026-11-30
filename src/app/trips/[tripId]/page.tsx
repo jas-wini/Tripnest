@@ -46,6 +46,7 @@ export default async function TripOverview({ params }: { params: Promise<{ tripI
           <ul className={styles.metadata}><li>{trip.destination}</li><li>{dates}</li><li>{trip.currency}</li></ul>
           <nav className={styles.sections} aria-label="Trip sections">
             <a href="#overview" aria-current="page">Overview</a>
+            <Link href={`/trips/${trip.id}/ideas`}>Ideas</Link>
             <Link href={`/trips/${trip.id}/itinerary`}>Itinerary</Link>
             <a href="#members">Members</a>
           </nav>

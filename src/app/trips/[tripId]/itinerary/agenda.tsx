@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { pendingSubmission } from "@/lib/pending-submission";
 import type { ItineraryItem } from "@/lib/itinerary";
 import { isCalendarDate } from "@/lib/trip-calendar";
 import { signInPath } from "@/app/sign-in/return-path";
@@ -54,29 +55,8 @@ export function Agenda({ trip, items, days, defaultDate }: { trip: Trip; items: 
     try {
       const body = JSON.stringify(payload);
       const headers = new Headers({ "Content-Type": "application/json" });
-      let storageKey: string | undefined;
-      if (!item) {
-        const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body));
-        storageKey = `tripnest.itinerarySubmission.${trip.id}.` + Array.from(new Uint8Array(digest), byte =>
-          byte.toString(16).padStart(2, "0")
-        ).join("");
-        let key = submissionKeys.current.get(storageKey);
-        if (!key) {
-          try {
-            key = sessionStorage.getItem(storageKey) ?? undefined;
-          } catch {
-            // The in-memory key still supports retries in this form.
-          }
-          key ??= crypto.randomUUID();
-          submissionKeys.current.set(storageKey, key);
-          try {
-            sessionStorage.setItem(storageKey, key);
-          } catch {
-            // Storage may be unavailable in some browsers.
-          }
-        }
-        headers.set("Idempotency-Key", key);
-      }
+      const submission = item ? null : await pendingSubmission("itinerary", trip.id, body, submissionKeys.current);
+      if (submission) headers.set("Idempotency-Key", submission.key);
       const response = await fetch(item ? `${base}/${item.id}` : base, {
         method: editor.remove ? "DELETE" : item ? "PATCH" : "POST",
         ...(editor.remove ? {} : { headers, body }),
@@ -101,14 +81,7 @@ export function Agenda({ trip, items, days, defaultDate }: { trip: Trip; items: 
       if (typeof savedDate !== "string" || !isCalendarDate(savedDate)) {
         throw new Error("The saved activity date was unavailable.");
       }
-      if (storageKey) {
-        submissionKeys.current.delete(storageKey);
-        try {
-          sessionStorage.removeItem(storageKey);
-        } catch {
-          // A blocked storage write cannot affect the saved activity.
-        }
-      }
+      submission?.clear();
       dialog.current?.close();
       window.location.assign(`/trips/${trip.id}/itinerary?${new URLSearchParams({ day: savedDate })}`);
     } catch {

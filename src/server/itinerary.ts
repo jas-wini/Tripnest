@@ -4,17 +4,17 @@ import type { ItineraryItem } from "@/lib/itinerary";
 import { isCalendarDate, tripCalendar } from "@/lib/trip-calendar";
 import { getDatabase, getMongoClient } from "./database";
 
-type Row = Omit<ItineraryItem, "id"> & {
+type Row = Omit<ItineraryItem, "id" | "sourceIdeaId"> & {
   _id: ObjectId;
   tripId: ObjectId;
   sourceIdeaId?: ObjectId;
   createdAt: Date;
   updatedAt: Date;
 };
-type Changes = { title?: string; date?: string; time?: string | null; location?: string | null; notes?: string | null };
-type ActivityCreation = { _id: string; tripId: ObjectId; result: ReturnType<typeof serialize> };
+type Changes = { title?: string; date?: string; time?: string | null; location?: string | null; notes?: string | null; sourceIdeaId?: string };
+type ActivityCreation = { _id: string; tripId: ObjectId; result: ReturnType<typeof serialize>; request?: Changes };
 
-const fields = { title: 120, date: 10, time: 5, location: 160, notes: 2000 };
+const fields = { title: 120, date: 10, time: 5, location: 160, notes: 2000, sourceIdeaId: 24 };
 const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const idPattern = /^[0-9a-f]{24}$/i;
 const order = { date: 1, time: 1, _id: 1 } as const;
@@ -44,23 +44,24 @@ export function parseItineraryChanges(payload: unknown, create: boolean): Change
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) invalid("Enter itinerary item details.");
   const input = payload as Record<string, unknown>;
   const keys = Object.keys(input);
-  if (!keys.length || keys.some((key) => !Object.hasOwn(fields, key))) invalid("Enter supported itinerary fields.");
+  if (!keys.length || keys.some((key) => !Object.hasOwn(fields, key) || (!create && key === "sourceIdeaId"))) invalid("Enter supported itinerary fields.");
   const changes: Changes = {};
 
   for (const key of keys as (keyof Changes)[]) {
     const value = input[key];
-    const required = key === "title" || key === "date";
-    if (!required && value === null && !create) {
-      changes[key] = null;
+    const required = key === "title" || key === "date" || key === "sourceIdeaId";
+    if (!required && value === null && (!create || typeof input.sourceIdeaId === "string")) {
+      changes[key as "time" | "location" | "notes"] = null;
       continue;
     }
     if (typeof value !== "string" || !value.trim() || value.trim().length > fields[key]) invalid(`Enter a valid ${key}.`);
     const normalized = value.trim();
     if (key === "date" && !isCalendarDate(normalized)) invalid("Enter a valid calendar date.");
     if (key === "time" && !timePattern.test(normalized)) invalid("Enter a time in HH:mm format.");
-    changes[key] = normalized;
+    if (key === "sourceIdeaId" && !idPattern.test(normalized)) invalid("Choose a valid source idea.");
+    changes[key] = key === "sourceIdeaId" ? normalized.toLowerCase() : normalized;
   }
-  if (create && (!changes.title || !changes.date)) invalid("Enter a title and date.");
+  if (create && (!changes.date || (!changes.title && !changes.sourceIdeaId))) invalid("Enter a date and title or choose an idea.");
   return changes;
 }
 
@@ -163,7 +164,7 @@ export async function writeItinerary(uid: string, tripId: string, operation:
       const original = await creations.findOne({ _id: creationId }, { session });
       if (original) {
         const changes = operation.changes;
-        if ((Object.keys(fields) as (keyof Changes)[]).some(field => original.result[field] !== changes[field])) {
+        if ((Object.keys(fields) as (keyof Changes)[]).some(field => (original.request ?? original.result)[field] !== changes[field])) {
           throw new ItineraryProblem(409, "IDEMPOTENCY_CONFLICT", "That submission key was already used for different activity details.");
         }
         return original.result;
@@ -175,16 +176,27 @@ export async function writeItinerary(uid: string, tripId: string, operation:
 
     if (operation.kind === "create") {
       if (!creationId) throw new Error("Missing activity submission key.");
-      const { title, date: itemDate, time, location, notes } = operation.changes;
-      if (!title || !itemDate) invalid("Enter a title and date.");
+      const { title, date: itemDate, time, location, notes, sourceIdeaId } = operation.changes;
+      const ideaId = sourceIdeaId ? new ObjectId(sourceIdeaId) : undefined;
+      const idea = ideaId ? await db.collection<{ _id: ObjectId; title: string; location?: string; notes?: string }>("ideas")
+        .findOne({ _id: ideaId, tripId: tripObjectId }, { session }) : null;
+      if (ideaId && !idea) throw new ItineraryProblem(404, "NOT_FOUND", "Idea not found.");
+      if (ideaId && await items.findOne({ tripId: tripObjectId, sourceIdeaId: ideaId }, { session })) {
+        throw new ItineraryProblem(409, "IDEA_ALREADY_SCHEDULED", "This idea is already scheduled. Open the itinerary to change it.");
+      }
+      const finalTitle = title ?? idea?.title;
+      const finalLocation = location === undefined ? idea?.location : location;
+      const finalNotes = notes === undefined ? idea?.notes : notes;
+      if (!finalTitle || !itemDate) invalid("Enter a title and date.");
       const now = new Date();
       const row: Row = {
-        _id: new ObjectId(), tripId: tripObjectId, title, date: itemDate, createdAt: now, updatedAt: now,
-        ...(time ? { time } : {}), ...(location ? { location } : {}), ...(notes ? { notes } : {}),
+        _id: new ObjectId(), tripId: tripObjectId, title: finalTitle, date: itemDate, createdAt: now, updatedAt: now,
+        ...(time ? { time } : {}), ...(finalLocation ? { location: finalLocation } : {}),
+        ...(finalNotes ? { notes: finalNotes } : {}), ...(ideaId ? { sourceIdeaId: ideaId } : {}),
       };
       await items.insertOne(row, { session });
       const result = serialize(row);
-      await creations.insertOne({ _id: creationId, tripId: tripObjectId, result }, { session });
+      await creations.insertOne({ _id: creationId, tripId: tripObjectId, result, request: operation.changes }, { session });
       return result;
     }
 
