@@ -1,0 +1,16 @@
+.grid { display: grid; gap: 18px; align-items: start; }
+.roster { list-style: none; margin: 8px 0 0; padding: 0; }
+.roster li { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 10px; align-items: center; padding-block: 12px; }
+.roster li + li { border-top: 1px solid var(--edge); }
+.member { min-width: 0; overflow-wrap: anywhere; }
+.member small { display: block; color: var(--muted); }
+.leave { color: #8b2c35; margin-top: 16px; }
+.dialog { box-sizing: border-box; width: min(460px,calc(100% - 32px)); max-height: calc(100% - 32px); padding: 24px; border: 1px solid var(--edge); border-radius: 16px; background: var(--paper); color: inherit; }
+.dialog::backdrop { background: #2d1b28a6; }
+.dialog h2 { margin: 0; overflow-wrap: anywhere; color: var(--plum); font: 800 24px/1.2 var(--display); }
+.dialog ul { display: grid; gap: 10px; padding-inline-start: 20px; margin-block: 18px; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
+.confirm { min-height: 44px; border: 0; border-radius: 12px; padding: 8px 14px; background: #8b2c35; color: white; font: 700 14px/1.4 "DM Sans Variable", system-ui, sans-serif; }
+@media (min-width: 800px) {
+  .grid:has(> section + section) { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+}

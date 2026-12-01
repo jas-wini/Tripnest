@@ -56,6 +56,7 @@ export default async function TasksPage({ params, searchParams }: {
             <Link href={`${root}/itinerary`}>Itinerary</Link>
             <Link href={path} aria-current="page">Tasks</Link>
             <Link href={`/trips/${trip.id}/expenses`}>Expenses</Link>
+            <Link href={`/trips/${trip.id}/people`}>People</Link>
           </nav>
         </header>
         {result ? (

@@ -177,7 +177,11 @@ export async function writeTask(uid: string, tripId: string, operation: Operatio
   await ensureIndexes(db, operation.kind === "create");
 
   return client.withSession(session => session.withTransaction(async () => {
-    const member = await members.findOne({ tripId: trip, userId: uid, status: "active" }, { session });
+    const membership = { tripId: trip, userId: uid, status: "active" };
+    // Completion notes on already completed tasks also respect concurrent departures.
+    const member = operation.kind === "complete"
+      ? await members.findOneAndUpdate(membership, { $inc: { writeRevision: 1 } }, { session })
+      : await members.findOne(membership, { session });
     if (!member) throw new TaskProblem(404, "NOT_FOUND", "Trip not found.");
     if (operation.kind !== "complete" && member.role !== "organizer") {
       throw new TaskProblem(403, "FORBIDDEN", "Only the organizer can create or edit tasks.");

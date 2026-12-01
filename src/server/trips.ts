@@ -386,12 +386,38 @@ export async function invitePreview(token: string) {
   return preview ?? null;
 }
 
+export async function leaveTrip(uid: string, id: string) {
+  if (!/^[0-9a-f]{24}$/i.test(id)) return "missing";
+  const tripId = new ObjectId(id);
+  const client = await getMongoClient();
+  const db = await getDatabase();
+  const memberships = db.collection<Membership>("memberships");
+  return client.withSession(session => session.withTransaction(async () => {
+    const member = await memberships.findOne({ tripId, userId: uid }, { session });
+    if (!member) return "missing";
+    if (member.role !== "traveler") return "forbidden";
+    if (member.status === "left") return "left";
+
+    const now = new Date();
+    // Task assignments write the same membership revision before updating tasks.
+    await memberships.updateOne({ _id: member._id }, {
+      $set: { status: "left", leftAt: now }, $inc: { writeRevision: 1 },
+    }, { session });
+    await db.collection("tasks").updateMany({ tripId, assigneeId: uid, status: "todo" }, {
+      $unset: { assigneeId: "" }, $set: { updatedAt: now },
+    }, { session });
+    return "left";
+  }, { writeConcern: { w: "majority" } }));
+}
+
+
 export async function tripMembers(uid: string, tripId: string) {
   if (!/^[0-9a-f]{24}$/i.test(tripId)) return [];
   const db = await getDatabase();
   return db.collection<Membership>("memberships").aggregate<{
     userId: string;
     role: Role;
+    joinedAt: Date;
     displayName?: string;
   }>([
     { $match: { tripId: new ObjectId(tripId), userId: uid, status: "active" } },
@@ -402,7 +428,7 @@ export async function tripMembers(uid: string, tripId: string) {
         { $match: { status: "active" } },
         { $sort: { role: 1, joinedAt: 1, _id: 1 } },
         { $lookup: { from: "users", localField: "userId", foreignField: "_id", as: "profile" } },
-        { $project: { _id: 0, userId: 1, role: 1, displayName: { $first: "$profile.displayName" } } },
+        { $project: { _id: 0, userId: 1, role: 1, joinedAt: 1, displayName: { $first: "$profile.displayName" } } },
       ],
     } },
     { $unwind: "$members" },

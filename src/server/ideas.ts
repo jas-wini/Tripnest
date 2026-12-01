@@ -1,8 +1,8 @@
 import "server-only";
-import { Long, MongoServerError, ObjectId, type Document } from "mongodb";
+import { Long, ObjectId, type ClientSession, type Db, type Document } from "mongodb";
 import type { Idea } from "@/lib/ideas";
 import { maxMinorAmount } from "@/lib/money";
-import { getDatabase } from "./database";
+import { getDatabase, getMongoClient } from "./database";
 
 export const ideaIdPattern = /^[0-9a-f]{24}$/i;
 
@@ -65,6 +65,21 @@ function serialize(row: IdeaRecord, voteCount = 0, votedByMe = false): Idea {
 let ideaIndex: Promise<string[]> | undefined;
 let voteIndex: Promise<string[]> | undefined;
 
+async function writeAsActiveMember<T>(
+  db: Db, tripId: ObjectId, uid: string, write: (session: ClientSession) => Promise<T>,
+) {
+  const client = await getMongoClient();
+  return client.withSession(session => session.withTransaction(async () => {
+    // Departure updates this same row, so a transaction that loses the race
+    // retries against the current membership before making any changes.
+    const member = await db.collection("memberships").updateOne(
+      { tripId, userId: uid, status: "active" }, { $inc: { writeRevision: 1 } }, { session },
+    );
+    if (!member.matchedCount) throw new IdeaProblem(404, "NOT_FOUND", "Trip not found.");
+    return write(session);
+  }, { writeConcern: { w: "majority" } }));
+}
+
 export async function createIdea(
   uid: string,
   tripId: string,
@@ -87,19 +102,18 @@ export async function createIdea(
     _id: new ObjectId(), ...selector, createdAt: new Date(), ...text,
     ...(estimatedCostMinor !== undefined ? { estimatedCostMinor: Long.fromString(estimatedCostMinor) } : {}),
   };
-  try {
-    await ideas.insertOne(row);
-    return serialize(row);
-  } catch (error) {
-    if (!(error instanceof MongoServerError && error.code === 11000)) throw error;
-    const original = await ideas.findOne(selector, { promoteLongs: false });
-    if (!original) throw error;
+  return writeAsActiveMember(db, selector.tripId, uid, async session => {
+    const original = await ideas.findOne(selector, { session, promoteLongs: false });
+    if (!original) {
+      await ideas.insertOne(row, { session });
+      return serialize(row);
+    }
     const result = serialize(original);
     if ((Object.keys(fields) as (keyof Input)[]).some(field => result[field] !== input[field])) {
       throw new IdeaProblem(409, "IDEMPOTENCY_CONFLICT", "That submission key was already used for different idea details.");
     }
     return result;
-  }
+  });
 }
 
 export async function listIdeas(tripId: string, uid: string, limit = 20, cursor?: string) {
@@ -157,9 +171,6 @@ export async function setIdeaVote(uid: string, tripId: string, ideaId: string, v
   const db = await getDatabase();
   const trip = new ObjectId(tripId);
   const idea = new ObjectId(ideaId);
-  if (!(await db.collection<IdeaRecord>("ideas").findOne({ _id: idea, tripId: trip }))) {
-    throw new IdeaProblem(404, "NOT_FOUND", "Idea not found.");
-  }
   const votes = db.collection<Vote>("votes");
   voteIndex ??= votes.createIndexes([
     { key: { ideaId: 1, voterId: 1 }, unique: true },
@@ -170,18 +181,19 @@ export async function setIdeaVote(uid: string, tripId: string, ideaId: string, v
   });
   await voteIndex;
   const selector = { tripId: trip, ideaId: idea, voterId: uid };
-  if (voted) {
-    try {
-      await votes.updateOne(selector, { $setOnInsert: { createdAt: new Date() } }, { upsert: true });
-    } catch (error) {
-      if (!(error instanceof MongoServerError && error.code === 11000)) throw error;
+  return writeAsActiveMember(db, trip, uid, async session => {
+    if (!(await db.collection<IdeaRecord>("ideas").findOne({ _id: idea, tripId: trip }, { session }))) {
+      throw new IdeaProblem(404, "NOT_FOUND", "Idea not found.");
     }
-  } else {
-    await votes.deleteOne(selector);
-  }
-  const [tally] = await votes.aggregate<{ count: number; mine: boolean }>([
-    { $match: { tripId: trip, ideaId: idea } },
-    { $group: { _id: null, count: { $sum: 1 }, mine: { $max: { $eq: ["$voterId", { $literal: uid }] } } } },
-  ]).toArray();
-  return { ideaId, voteCount: tally?.count ?? 0, votedByMe: tally?.mine ?? false };
+    if (voted) {
+      await votes.updateOne(selector, { $setOnInsert: { createdAt: new Date() } }, { upsert: true, session });
+    } else {
+      await votes.deleteOne(selector, { session });
+    }
+    const [tally] = await votes.aggregate<{ count: number; mine: boolean }>([
+      { $match: { tripId: trip, ideaId: idea } },
+      { $group: { _id: null, count: { $sum: 1 }, mine: { $max: { $eq: ["$voterId", { $literal: uid }] } } } },
+    ], { session }).toArray();
+    return { ideaId, voteCount: tally?.count ?? 0, votedByMe: tally?.mine ?? false };
+  });
 }

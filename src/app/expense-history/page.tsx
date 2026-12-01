@@ -15,7 +15,7 @@ const path = "/expense-history";
 export const metadata = { title: "Expense History | Tripnest" };
 
 export default async function ExpenseHistory({ searchParams }: {
-  searchParams: Promise<{ cursor?: string | string[] }>;
+  searchParams: Promise<{ cursor?: string | string[]; left?: string }>;
 }) {
   const user = await getSessionUser();
   if (!user) redirect(signInPath(path));
@@ -36,6 +36,9 @@ export default async function ExpenseHistory({ searchParams }: {
           <div className={styles.title}><h1>Expense history</h1><span className={shell.role}>Private to you</span></div>
           <p>Your personal expenses across trips.</p>
         </header>
+        {query.left === "1" && <p className={shell.panel} role="status">
+          You left the trip. Your personal expenses and reports are still available here.
+        </p>}
         {!history ? (
           <div className={shell.panel} role="status">
             Expense history is temporarily unavailable. <Link href={path}>Try again</Link>

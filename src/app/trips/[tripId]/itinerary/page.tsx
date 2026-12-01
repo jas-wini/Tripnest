@@ -80,6 +80,7 @@ export default async function ItineraryPage({ params, searchParams }: {
               <Link href={path} aria-current="page">Itinerary</Link>
                 <Link href={`/trips/${trip.id}/tasks`}>Tasks</Link>
               <Link href={`/trips/${trip.id}/expenses`}>Expenses</Link>
+              <Link href={`/trips/${trip.id}/people`}>People</Link>
             </nav>
           </div>
           <DestinationFrame destination={trip.destination} context="overview" />

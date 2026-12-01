@@ -50,9 +50,9 @@ export default async function TripOverview({ params }: { params: Promise<{ tripI
             <a href="#overview" aria-current="page">Overview</a>
             <Link href={`/trips/${trip.id}/ideas`}>Ideas</Link>
             <Link href={`/trips/${trip.id}/itinerary`}>Itinerary</Link>
-            <a href="#members">Members</a>
             <Link href={`/trips/${trip.id}/tasks`}>Tasks</Link>
             <Link href={`/trips/${trip.id}/expenses`}>Expenses</Link>
+            <Link href={`/trips/${trip.id}/people`}>People</Link>
           </nav>
         </header>
 
