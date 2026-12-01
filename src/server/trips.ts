@@ -270,6 +270,7 @@ type Invite = {
   encryptedToken?: string;
   status: "active" | "revoked";
   createdAt: Date;
+  revokedAt?: Date;
   writeRevision: number;
 };
 
@@ -289,10 +290,48 @@ export async function getActiveInvite(uid: string, id: string) {
 
   const db = await getDatabase();
   const invite = await db.collection<Invite>("invites").findOne({ tripId: new ObjectId(id), status: "active" });
-  if (!invite?.encryptedToken) return { access: "allowed", invite: null } as const;
+  if (!invite) return { access: "allowed", invite: null } as const;
 
-  const token = decryptInvite(invite.tripId, invite.encryptedToken);
-  return { access: "allowed", invite: { token, createdAt: invite.createdAt } } as const;
+  const token = invite.encryptedToken ? decryptInvite(invite.tripId, invite.encryptedToken) : null;
+  return { access: "allowed", invite: { token, createdAt: invite.createdAt, version: invite._id.toHexString() } } as const;
+}
+
+export async function manageInvite(uid: string, id: string, action: "rotate" | "revoke", expectedVersion: string | null) {
+  if (!/^[0-9a-f]{24}$/i.test(id)) return { access: "missing" } as const;
+  const tripId = new ObjectId(id);
+  const db = await getDatabase();
+  const client = await getMongoClient();
+  return client.withSession(session => session.withTransaction(async () => {
+    const membership = await db.collection<Membership>("memberships").findOne(
+      { tripId, userId: uid, status: "active" }, { session },
+    );
+    if (!membership || !(await db.collection<Trip>("trips").findOne({ _id: tripId }, { session }))) {
+      return { access: "missing" } as const;
+    }
+    if (membership.role !== "organizer") return { access: "forbidden" } as const;
+
+    const invites = db.collection<Invite>("invites");
+    const active = await invites.findOne({ tripId, status: "active" }, { session, projection: { _id: 1 } });
+    if ((active?._id.toHexString() ?? null) !== expectedVersion) return { access: "conflict" } as const;
+    // Serialize link management, including when no active invite exists.
+    await db.collection<Membership>("memberships").updateOne(
+      { _id: membership._id }, { $inc: { writeRevision: 1 } }, { session },
+    );
+    const now = new Date();
+    // Redemption writes this same invite before granting membership.
+    if (active) await invites.updateOne({ _id: active._id, status: "active" }, {
+      $set: { status: "revoked", revokedAt: now },
+      $unset: { encryptedToken: "" },
+      $inc: { writeRevision: 1 },
+    }, { session });
+
+    if (action === "revoke") return { access: "allowed", invite: null } as const;
+    const next = initialInvite(tripId, uid, now);
+    const { insertedId } = await invites.insertOne({ ...next, status: "active" }, { session });
+    return { access: "allowed", invite: {
+      token: decryptInvite(tripId, next.encryptedToken), createdAt: now, version: insertedId.toHexString(),
+    } } as const;
+  }, { writeConcern: { w: "majority" } }));
 }
 
 export class InviteRateLimit extends Error {

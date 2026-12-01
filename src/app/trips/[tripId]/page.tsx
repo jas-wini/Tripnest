@@ -30,7 +30,7 @@ export default async function TripOverview({ params }: { params: Promise<{ tripI
     upcomingTasks(trip.id, user.uid).catch(() => null),
   ]);
   const origin = process.env.TRIPNEST_ORIGIN;
-  const url = origin && result?.access === "allowed" && result.invite
+  const url = origin && result?.access === "allowed" && result.invite?.token
     ? new URL(invitePath(result.invite.token), origin).href
     : null;
   const dates = tripDates(trip.startDate, trip.endDate);

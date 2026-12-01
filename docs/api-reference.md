@@ -60,11 +60,13 @@ A trip summary contains `id,name,destination,startDate,endDate,currency,role`. T
 
 | Method and path | Access | Request | Success |
 |---|---|---|---|
-| `GET /T/invite` | Organizer | — | `200` active invite with `url,createdAt`, or `data: null` |
-| `POST /T/invite/rotate` | Organizer | — | `200` newly issued invite. Revokes the old link. Each accepted call rotates the token, so refresh with GET before retrying a timed-out rotation. |
-| `DELETE /T/invite` | Organizer | — | `204` revokes the active invite, if any |
+| `GET /T/invite` | Organizer | — | `200` active invite with `url,createdAt,version`, or `data: null` |
+| `POST /T/invite/rotate` | Organizer | `{version}` | `200` newly issued invite. Revokes the old link. A stale version returns `409 INVITE_CHANGED`. |
+| `DELETE /T/invite` | Organizer | `{version}` | `204` revokes the matching invite, if any. A stale version returns `409 INVITE_CHANGED`. |
 | `POST /api/invites/redeem` | Signed-in user | `{token}` | `200` trip summary. Returns the existing membership or joins as a traveler. An unusable link returns `410`. |
 | `POST /T/invite/email` | Organizer | `{email,requestId}` | `200` with `{requestId,status:"accepted"}` after Resend accepts the send. `202` with `status:"pending"` if the same attempt is still running. |
+
+Use the version returned with the invite shown in the confirmation. Send `version: null` when no link is active. Refresh with GET after a conflict or ambiguous network failure before trying again. If an active legacy link cannot be copied, its version is returned with `url: null` so the organizer can replace or revoke it.
 
 Email sends require an active link. Reuse the same client-generated `requestId` and recipient when retrying the same send within its retry window. A different recipient on the same request ID returns `409`. Acceptance confirms handoff to Resend. Both copied and emailed links use the same revocable token. The server never returns token digests or encryption fields.
 

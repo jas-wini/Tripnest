@@ -14,3 +14,6 @@
 @media (min-width: 800px) {
   .grid:has(> section + section) { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 }
+
+.inviteActions { justify-content: flex-start; margin-top: 12px; }
+.inviteExplanation { margin-block: 16px; }

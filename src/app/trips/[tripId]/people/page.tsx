@@ -6,7 +6,7 @@ import { getSessionUser } from "@/server/auth";
 import { getActiveInvite, getTripForMember, tripMembers } from "@/server/trips";
 import { initials, TripHeader, tripDates } from "../../trip-presentation";
 import shell from "../../trip-presentation.module.css";
-import { InviteCopy } from "../invite-copy";
+import { InviteManagement } from "./invite-management";
 import { LeaveTrip } from "./leave-trip";
 import styles from "./people.module.css";
 
@@ -28,9 +28,12 @@ export default async function PeoplePage({ params }: { params: Promise<{ tripId:
     organizer ? getActiveInvite(user.uid, trip.id).catch(() => null) : null,
   ]);
   const origin = process.env.TRIPNEST_ORIGIN;
-  const inviteUrl = origin && invite?.access === "allowed" && invite.invite
-    ? new URL(invitePath(invite.invite.token), origin).href
-    : null;
+  const activeInvite = origin && invite?.access === "allowed"
+    ? invite.invite ? {
+      url: invite.invite.token ? new URL(invitePath(invite.invite.token), origin).href : null,
+      version: invite.invite.version,
+    } : null
+    : undefined;
   const root = `/trips/${trip.id}`;
   const name = user.name || user.email?.split("@")[0] || "Tripnest traveler";
 
@@ -68,8 +71,7 @@ export default async function PeoplePage({ params }: { params: Promise<{ tripId:
           </section>
           {organizer && <section className={shell.panel} aria-labelledby="people-invite">
             <h2 id="people-invite">Invite people</h2>
-            {inviteUrl ? <><p>Anyone signed in with this link can join as a traveler.</p><InviteCopy url={inviteUrl} /></>
-              : <p>{invite?.access === "allowed" && !invite.invite ? "There’s no active invite link for this trip." : "The invite link is temporarily unavailable."}</p>}
+            <InviteManagement tripId={trip.id} initialInvite={activeInvite} />
           </section>}
         </div>
       </main>
