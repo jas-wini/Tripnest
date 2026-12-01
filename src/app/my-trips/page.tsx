@@ -101,6 +101,7 @@ export default async function MyTrips({ searchParams }: { searchParams: Promise<
           </Link>
           <nav className={styles.nav} aria-label="Account navigation">
             <Link href="/my-trips" aria-current="page">My Trips</Link>
+            <Link href="/expense-history">Expense history</Link>
           </nav>
           <div className={styles.account}>
             <span className={styles.avatar} aria-hidden="true">{initials}</span>

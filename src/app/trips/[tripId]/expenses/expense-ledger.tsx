@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ExpenseReportDownload } from "@/components/expense-report-download";
 import { signInPath } from "@/app/sign-in/return-path";
 import { expenseCategories, type ExpenseCategory, type ExpenseLedgerKind, type GroupPayer, type Expense } from "@/lib/expenses";
 import type { ItineraryItem } from "@/lib/itinerary";
@@ -41,8 +42,6 @@ export function ExpenseLedger({ kind, title, viewerId, payers, path, ledger, iti
   const [loadingActivities, setLoadingActivities] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [downloading, setDownloading] = useState(false);
-  const [downloadError, setDownloadError] = useState<"sign-in" | "unavailable" | "retry" | null>(null);
   const [feedback, setFeedback] = useState<"deleted" | { id: string } | null>(null);
   const options = extraOptions ?? itinerary;
   const expense = editor && "expense" in editor ? editor.expense : undefined;
@@ -67,43 +66,6 @@ export function ExpenseLedger({ kind, title, viewerId, payers, path, ledger, iti
     setFeedback(null);
     setSelectedActivity("expense" in next ? next.expense.itineraryItemId ?? "" : "");
     setEditor(next);
-  }
-
-  async function downloadReport() {
-    if (downloading) return;
-    setDownloading(true);
-    setDownloadError(null);
-    try {
-      const response = await fetch(`${api}/report`, { headers: { Accept: "application/pdf" } });
-      if (response.status === 401) {
-        setDownloadError("sign-in");
-        return;
-      }
-      if (response.status === 403 || response.status === 404) {
-        setDownloadError("unavailable");
-        return;
-      }
-      const type = response.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase();
-      if (!response.ok || type !== "application/pdf") throw new Error("Expected an expense report.");
-      const pdf = await response.blob();
-      if (await pdf.slice(0, 5).text() !== "%PDF-") throw new Error("The expense report is invalid.");
-
-      const url = URL.createObjectURL(pdf);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `tripnest-${kind}-expenses.pdf`;
-      document.body.append(link);
-      try {
-        link.click();
-      } finally {
-        link.remove();
-        window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
-      }
-    } catch {
-      setDownloadError("retry");
-    } finally {
-      setDownloading(false);
-    }
   }
 
   async function moreActivities() {
@@ -194,19 +156,11 @@ export function ExpenseLedger({ kind, title, viewerId, payers, path, ledger, iti
       <div className={styles.heading}>
         <h2>{title}</h2>
         <div className={styles.actions}>
-          <button className={shell.headerLink} type="button" disabled={downloading} onClick={downloadReport}>
-            {downloading ? "Preparing report…" : "Download expense report"}
-          </button>
+          <ExpenseReportDownload tripId={trip.id} kind={kind}
+            returnPath={focusedExpense && ledger.items[0] ? `${path}?expense=${ledger.items[0].id}` : path} />
           {trip.active && <button className={shell.action} type="button" disabled={group && !payers?.length} onClick={() => open({ kind: "add" })}>{group ? "+ Add group expense" : "+ Add expense"}</button>}
         </div>
       </div>
-      {downloadError && <p className={styles.feedback} role="alert">
-        {downloadError === "sign-in" ? <>Your session expired. <Link href={signInPath(
-          focusedExpense && ledger.items[0] ? `${path}?expense=${ledger.items[0].id}` : path,
-        )}>Sign in</Link> and try the download again.</> :
-          downloadError === "unavailable" ? "This report is unavailable. Refresh the ledger to check your access." :
-            "Could not download the expense report. Select Download expense report to try again."}
-      </p>}
       <div className={styles.privacy}>
         <p>{group ? <strong>All current trip members can see group expenses.</strong> : <><strong>Only you can see your personal expenses.</strong> The organizer can only see their own ledger.</>}</p>
         {group && !payers?.length && <p role="status">The payer list is temporarily unavailable. Refresh to try again.</p>}

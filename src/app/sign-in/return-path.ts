@@ -1,7 +1,7 @@
 export const newTripPath = "/trips/new";
 
 function allowedDestination(destination: string | null): destination is string {
-  return destination === newTripPath || (
+  return destination === newTripPath || destination === "/expense-history" || (
     destination !== null && (/^\/(?:trips\/[0-9a-f]{24}(?:\/(?:itinerary|ideas|tasks|expenses(?:\/group)?))?|(?:join|continue-invite)\/[A-Za-z0-9_-]{43})$/i.test(destination) ||
       /^\/trips\/[0-9a-f]{24}\/expenses(?:\/group)?\?expense=[0-9a-f]{24}$/i.test(destination))
   );

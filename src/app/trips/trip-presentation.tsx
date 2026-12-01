@@ -14,10 +14,11 @@ export function initials(name: string) {
   return name.trim().split(/\s+/).slice(0, 2).map((part) => Array.from(part)[0]).join("").toUpperCase();
 }
 
-export function TripHeader({ name, signedIn, signInHref }: {
+export function TripHeader({ name, signedIn, signInHref, expenseHistory }: {
   name?: string;
   signedIn?: boolean;
   signInHref?: string;
+  expenseHistory?: boolean;
 }) {
   return (
     <header className={styles.header}>
@@ -31,7 +32,10 @@ export function TripHeader({ name, signedIn, signInHref }: {
           </span>
           Tripnest
         </Link>
-        {signedIn && <Link className={styles.headerLink} href="/my-trips">My Trips</Link>}
+        {signedIn && <nav className={styles.accountNav} aria-label="Account navigation">
+          <Link className={styles.headerLink} href="/my-trips">My Trips</Link>
+          <Link className={styles.headerLink} href="/expense-history" aria-current={expenseHistory ? "page" : undefined}>Expense history</Link>
+        </nav>}
         <div className={styles.account}>
           {name && <><span className={styles.avatar} aria-hidden="true">{initials(name)}</span><span>{name}</span></>}
           {signInHref && <Link className={styles.headerLink} href={signInHref}>Sign in</Link>}
