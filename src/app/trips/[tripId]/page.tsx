@@ -52,6 +52,7 @@ export default async function TripOverview({ params }: { params: Promise<{ tripI
             <Link href={`/trips/${trip.id}/itinerary`}>Itinerary</Link>
             <a href="#members">Members</a>
             <Link href={`/trips/${trip.id}/tasks`}>Tasks</Link>
+            <Link href={`/trips/${trip.id}/expenses`}>Expenses</Link>
           </nav>
         </header>
 

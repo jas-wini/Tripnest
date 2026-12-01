@@ -1,4 +1,4 @@
-export async function pendingSubmission(kind: "itinerary" | "idea" | "task", tripId: string, body: string, memory: Map<string, string>) {
+export async function pendingSubmission(kind: "itinerary" | "idea" | "task" | "personalExpense" | "groupExpense", tripId: string, body: string, memory: Map<string, string>) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body));
   const storageKey = `tripnest.${kind}Submission.${tripId}.` + Array.from(new Uint8Array(digest), byte =>
     byte.toString(16).padStart(2, "0")
@@ -25,7 +25,7 @@ export async function pendingSubmission(kind: "itinerary" | "idea" | "task", tri
       try {
         sessionStorage.removeItem(storageKey);
       } catch {
-        // A blocked storage write cannot affect the saved activity.
+        // A blocked storage write cannot affect the saved item.
       }
     },
   };

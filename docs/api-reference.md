@@ -110,6 +110,8 @@ In the routes below, `{ledger}` is either `personal` or `group`.
 
 The server infers the personal owner and group entry creator from the session. Expense rows include `id,description,amountMinor,category,paymentDate,itineraryItemId` where applicable. Group rows also include `createdBy,payerId,payerDisplayName`. Personal rows exposed to former members omit itinerary references. Payment dates may predate the trip. Entries remain in their original ledger.
 
+Expense creation requires a UUID v4 `Idempotency-Key` scoped to the ledger, trip, and submitting member. Matching retries return the original result. Reusing the key with different details returns `409 IDEMPOTENCY_CONFLICT`. Both ledger reads accept an optional `category` filter and keep the summary scoped to the entire ledger. Setting `itineraryItemId` to null in a personal expense patch clears the link. Group expense patches use the same clearing behavior. A new or changed group payer must be an active member. A former payer remains attributed to existing entries.
+
 A list returns `{items,nextCursor,summary}` inside `data`. The summary format is:
 
 ```json

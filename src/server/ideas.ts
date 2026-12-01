@@ -1,6 +1,7 @@
 import "server-only";
 import { Long, MongoServerError, ObjectId, type Document } from "mongodb";
-import { maxEstimatedCostMinor, type Idea } from "@/lib/ideas";
+import type { Idea } from "@/lib/ideas";
+import { maxMinorAmount } from "@/lib/money";
 import { getDatabase } from "./database";
 
 export const ideaIdPattern = /^[0-9a-f]{24}$/i;
@@ -39,7 +40,7 @@ export function validateIdea(payload: unknown) {
   }
   if (!input.title) return null;
   if (input.estimatedCostMinor !== undefined &&
-    (!/^\d+$/.test(input.estimatedCostMinor) || BigInt(input.estimatedCostMinor) > maxEstimatedCostMinor)) return null;
+    (!/^\d+$/.test(input.estimatedCostMinor) || BigInt(input.estimatedCostMinor) > maxMinorAmount)) return null;
   if (input.estimatedCostMinor !== undefined) input.estimatedCostMinor = BigInt(input.estimatedCostMinor).toString();
   if (input.bookingUrl) {
     try {
