@@ -17,3 +17,8 @@
 
 .inviteActions { justify-content: flex-start; margin-top: 12px; }
 .inviteExplanation { margin-block: 16px; }
+
+.emailForm { display: grid; gap: 8px; margin-top: 20px; }
+.emailForm label { font-weight: 700; }
+.emailFields { display: flex; flex-wrap: wrap; gap: 8px; }
+.emailFields input { flex: 1 1 160px; min-width: 0; min-height: 44px; padding: 8px 12px; border: 1px solid var(--edge); border-radius: 12px; font: inherit; }

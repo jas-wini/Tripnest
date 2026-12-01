@@ -71,7 +71,7 @@ export default async function PeoplePage({ params }: { params: Promise<{ tripId:
           </section>
           {organizer && <section className={shell.panel} aria-labelledby="people-invite">
             <h2 id="people-invite">Invite people</h2>
-            <InviteManagement tripId={trip.id} initialInvite={activeInvite} />
+            <InviteManagement tripId={trip.id} initialInvite={activeInvite} emailEnabled={Boolean(process.env.RESEND_API_KEY && process.env.TRIPNEST_INVITE_FROM)} />
           </section>}
         </div>
       </main>

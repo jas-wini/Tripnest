@@ -34,3 +34,7 @@ Sign in, open **Plan a trip**, and submit the form. The trip should appear in **
 Organizers can copy the active invite from Trip Overview. A signed-in recipient can join from that link and open the trip as a Traveler.
 
 Invite rotation and email delivery, planning, expenses and PDF reports, R2 photo handling, and Resend invitations remain to be implemented.
+
+### Email invitations
+
+To enable **Invite by email** in the People tab, set the server-only `RESEND_API_KEY` and `TRIPNEST_INVITE_FROM` in `.env.local` or the deployment environment. Use a sender address on a domain verified in Resend. Set `TRIPNEST_ORIGIN` to the deployed app’s browser origin for links recipients can open from their own devices. Organizers can still copy and share invite links when email is unavailable.

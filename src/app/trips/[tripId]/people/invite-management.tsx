@@ -5,13 +5,14 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { signInPath } from "@/app/sign-in/return-path";
 import shell from "../../trip-presentation.module.css";
+import { InviteEmailForm } from "./invite-email-form";
 import { InviteCopy } from "../invite-copy";
 import styles from "./people.module.css";
 
 type Invite = { url: string | null; version: string };
 type Action = "rotate" | "revoke";
 
-export function InviteManagement({ tripId, initialInvite }: { tripId: string; initialInvite?: Invite | null }) {
+export function InviteManagement({ tripId, initialInvite, emailEnabled }: { tripId: string; initialInvite?: Invite | null; emailEnabled: boolean }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const [invite, setInvite] = useState(initialInvite);
@@ -20,6 +21,7 @@ export function InviteManagement({ tripId, initialInvite }: { tripId: string; in
   const action = confirmation?.action;
   const replacing = confirmation?.version != null;
   const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [expired, setExpired] = useState(false);
@@ -27,7 +29,7 @@ export function InviteManagement({ tripId, initialInvite }: { tripId: string; in
   const actionLabel = action === "revoke" ? "Revoke link" : replacing ? "Replace link" : "Create link";
 
   function open(next: Action) {
-    if (invite === undefined) return;
+    if (sending || invite === undefined) return;
     setConfirmation({ action: next, version: invite?.version ?? null });
     setMessage("");
     setError("");
@@ -59,7 +61,7 @@ export function InviteManagement({ tripId, initialInvite }: { tripId: string; in
 
   async function changeLink(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !confirmation) return;
+    if (busy || sending || !confirmation) return;
     setBusy(true);
     setExpired(false);
     try {
@@ -108,12 +110,19 @@ export function InviteManagement({ tripId, initialInvite }: { tripId: string; in
           <InviteCopy key={url} url={url} />
         </> : <p>This link can’t be copied. Replace it to share a new link.</p>}
         <div className={`${styles.actions} ${styles.inviteActions}`}>
-          <button type="button" className={shell.headerLink} onClick={() => open("rotate")}>Replace link</button>
-          <button type="button" className={shell.headerLink} onClick={() => open("revoke")}>Revoke link</button>
+          <button type="button" className={shell.headerLink} disabled={sending} onClick={() => open("rotate")}>Replace link</button>
+          <button type="button" className={shell.headerLink} disabled={sending} onClick={() => open("revoke")}>Revoke link</button>
         </div>
+        {url && (emailEnabled ? <InviteEmailForm key={invite.version} tripId={tripId} version={invite.version}
+          busy={sending} onSendingChange={setSending}
+          onInviteChanged={() => {
+            setInvite(undefined);
+            setMessage("");
+            setError("The invite link changed. Refresh it before sending.");
+          }} /> : <p>Email invitations are unavailable. You can copy the invite link.</p>)}
       </> : invite === null ? <>
         <p>There’s no active invite link for this trip.</p>
-        <button type="button" className={shell.headerLink} onClick={() => open("rotate")}>Create link</button>
+        <button type="button" className={shell.headerLink} disabled={sending} onClick={() => open("rotate")}>Create link</button>
       </> : !expired && <button type="button" className={shell.headerLink} disabled={busy} onClick={refreshLink}>
         {busy ? "Refreshing…" : "Refresh invite link"}
       </button>}
