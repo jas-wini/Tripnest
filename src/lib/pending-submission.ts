@@ -1,4 +1,4 @@
-export async function pendingSubmission(kind: "itinerary" | "idea", tripId: string, body: string, memory: Map<string, string>) {
+export async function pendingSubmission(kind: "itinerary" | "idea" | "task", tripId: string, body: string, memory: Map<string, string>) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body));
   const storageKey = `tripnest.${kind}Submission.${tripId}.` + Array.from(new Uint8Array(digest), byte =>
     byte.toString(16).padStart(2, "0")

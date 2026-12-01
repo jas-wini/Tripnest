@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { upcomingTasks } from "@/server/tasks";
 import { nextItineraryActivity } from "@/server/itinerary";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
@@ -22,10 +23,11 @@ export default async function TripOverview({ params }: { params: Promise<{ tripI
   if (!trip) notFound();
 
   const organizer = trip.role === "organizer";
-  const [result, members, nextActivity] = await Promise.all([
+  const [result, members, nextActivity, tasks] = await Promise.all([
     organizer ? getActiveInvite(user.uid, tripId).catch(() => null) : null,
     tripMembers(user.uid, tripId).catch(() => null),
     nextItineraryActivity(trip.id).catch(() => undefined),
+    upcomingTasks(trip.id, user.uid).catch(() => null),
   ]);
   const origin = process.env.TRIPNEST_ORIGIN;
   const url = origin && result?.access === "allowed" && result.invite
@@ -49,6 +51,7 @@ export default async function TripOverview({ params }: { params: Promise<{ tripI
             <Link href={`/trips/${trip.id}/ideas`}>Ideas</Link>
             <Link href={`/trips/${trip.id}/itinerary`}>Itinerary</Link>
             <a href="#members">Members</a>
+            <Link href={`/trips/${trip.id}/tasks`}>Tasks</Link>
           </nav>
         </header>
 
@@ -67,7 +70,12 @@ export default async function TripOverview({ params }: { params: Promise<{ tripI
             </section>
             <section className={styles.panel} aria-labelledby="tasks-heading">
               <h2 id="tasks-heading">Your upcoming tasks</h2>
-              <div className={styles.empty}>No tasks assigned to you yet.</div>
+              {tasks?.length ? (
+                <ul className={styles.upcomingTasks}>
+                  {tasks.map(task => <li key={task.id}><strong>{task.title}</strong>{task.dueDate && <small>Due {tripDates(task.dueDate, task.dueDate)}</small>}</li>)}
+                </ul>
+              ) : <div className={styles.empty}>{tasks === null ? "Tasks are temporarily unavailable." : "No open tasks assigned to you."}</div>}
+              <Link className={styles.headerLink} href={`/trips/${trip.id}/tasks?view=mine`}>My tasks</Link>
             </section>
           </div>
           <section className={`${styles.panel} ${styles.facts}`} aria-labelledby="details-heading">

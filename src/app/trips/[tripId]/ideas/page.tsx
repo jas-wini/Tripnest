@@ -46,6 +46,7 @@ export default async function IdeasPage({ params, searchParams }: {
             <Link href={`/trips/${trip.id}`}>Overview</Link>
             <Link href={path} aria-current="page">Ideas</Link>
             <Link href={`/trips/${trip.id}/itinerary`}>Itinerary</Link>
+            <Link href={`/trips/${trip.id}/tasks`}>Tasks</Link>
           </nav>
         </header>
         {result ? <IdeaBoard trip={trip} ideas={result.items} total={result.total} /> : (

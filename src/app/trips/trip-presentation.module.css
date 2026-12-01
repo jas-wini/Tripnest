@@ -435,3 +435,25 @@
     width: fit-content;
   }
 }
+
+.upcomingTasks {
+  display: grid;
+  gap: 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.upcomingTasks li {
+  display: grid;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+
+.upcomingTasks small {
+  color: var(--muted);
+}
+
+.upcomingTasks + a,
+.empty + a {
+  margin-top: 12px;
+}

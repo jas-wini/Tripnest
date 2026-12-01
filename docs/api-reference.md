@@ -92,7 +92,7 @@ Idea creation requires an `Idempotency-Key` header with a UUID v4 scoped to the 
 | `PATCH /T/tasks/{taskId}` | Organizer | Any of `title,assigneeId,dueDate,itineraryItemId` | `200` updated task |
 | `PUT /T/tasks/{taskId}/completion` | Organizer or assigned traveler | `{status:"done",completionNote?}` | `200` completed task. Retrying without changing the note preserves the original completion timestamp. |
 
-Task records include `id,title,status` and applicable optional assignment, due date, itinerary link, note, and completion details. An assignee must be an active trip member. A linked activity must belong to the same trip. Only the current assignee or organizer can update a completion note.
+Task creation requires an `Idempotency-Key` header with a UUID v4 scoped to the trip and organizer. A matching retry returns the original result and a different request using the same key returns `409 IDEMPOTENCY_CONFLICT`. Task records include `id,title,status` and applicable optional assignment, due date, itinerary link, note, and completion details. An assignee must be an active trip member. A linked activity must belong to the same trip. Only the current assignee or organizer can update a completion note.
 
 ## 5. Expenses and PDF reports
 

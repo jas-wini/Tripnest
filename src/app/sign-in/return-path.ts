@@ -2,7 +2,7 @@ export const newTripPath = "/trips/new";
 
 function allowedDestination(destination: string | null): destination is string {
   return destination === newTripPath || (
-    destination !== null && /^\/(?:trips\/[0-9a-f]{24}(?:\/(?:itinerary|ideas))?|(?:join|continue-invite)\/[A-Za-z0-9_-]{43})$/i.test(destination)
+    destination !== null && /^\/(?:trips\/[0-9a-f]{24}(?:\/(?:itinerary|ideas|tasks))?|(?:join|continue-invite)\/[A-Za-z0-9_-]{43})$/i.test(destination)
   );
 }
 
