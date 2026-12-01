@@ -9,18 +9,31 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@expo-google-fonts/noto-sans": "^0.4.2",
+    "@expo-google-fonts/noto-sans-arabic": "^0.4.3",
+    "@expo-google-fonts/noto-sans-bengali": "^0.4.4",
+    "@expo-google-fonts/noto-sans-hebrew": "^0.4.1",
+    "@expo-google-fonts/noto-sans-jp": "^0.4.4",
+    "@expo-google-fonts/noto-sans-kannada": "^0.4.3",
+    "@expo-google-fonts/noto-sans-tamil": "^0.4.3",
+    "@expo-google-fonts/noto-sans-telugu": "^0.4.2",
     "@fontsource-variable/dm-sans": "^5.3.0",
     "@fontsource-variable/nunito-sans": "^5.3.0",
+    "bidi-js": "^1.1.0",
     "firebase": "^13.4.0",
     "firebase-admin": "^14.5.1",
+    "fontkit": "^3.0.0",
     "mongodb": "7.7.0",
     "next": "16.4.6",
+    "pdfkit": "^0.21.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "server-only": "0.0.1"
   },
   "devDependencies": {
+    "@types/fontkit": "^2.0.9",
     "@types/node": "26.6.11",
+    "@types/pdfkit": "^0.17.7",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "typescript": "5.9.3"

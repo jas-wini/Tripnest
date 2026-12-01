@@ -124,7 +124,7 @@ A list returns `{items,nextCursor,summary}` inside `data`. The summary format is
 }
 ```
 
-Both reports include trip name, travel dates, currency, report date, totals by category, and payment rows. Group reports include who paid. The server generates the PDF on demand from the same scoped ledger used by the UI and sends `Content-Disposition: attachment`. A permitted empty ledger yields a report with a zero total. The personal endpoint accepts no owner override. The group endpoint requires current membership even for someone who paid for an entry.
+Both reports include trip name, travel dates, currency, report date, totals by category, and payment rows. Group reports include who paid. The server generates the PDF on demand from the same scoped ledger used by the UI and sends `Content-Disposition: attachment`. Reports include the full ledger regardless of the active tab’s filters or page. Rows and totals come from the same database snapshot. Downloads use `Cache-Control: private, no-store`. If the embedded fonts cannot render user-entered text, the report marks the affected text and includes the exact originals in a UTF-8 `ledger-text.json` PDF attachment. A permitted empty ledger yields a report with a zero total. The personal endpoint accepts no owner override. The group endpoint requires current membership even for someone who paid for an entry.
 
 ## 6. Trip photos
 

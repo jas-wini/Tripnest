@@ -119,6 +119,33 @@ function payerDetails(): Document[] {
   ];
 }
 
+function ledgerFilter(tripId: ObjectId, uid: string, kind: ExpenseLedgerKind) {
+  return kind === "personal" ? { tripId, ownerId: uid } : { tripId };
+}
+
+export async function readExpenseReport(uid: string, tripId: string, kind: ExpenseLedgerKind) {
+  if (!idPattern.test(tripId)) missing();
+  const id = new ObjectId(tripId);
+  const client = await getMongoClient();
+  const db = await getDatabase();
+  return client.withSession({ snapshot: true }, async session => {
+    const trip = await ledgerAccess(db, uid, id, kind, session);
+    const rows = await db.collection<Row>(expenseCollections[kind].rows).aggregate<Row>([
+      { $match: ledgerFilter(id, uid, kind) },
+      { $sort: { paymentDate: 1, _id: 1 } },
+      ...(kind === "group" ? payerDetails() : []),
+      { $project: { description: 1, amountMinor: 1, category: 1, paymentDate: 1, payerDisplayName: 1 } },
+    ], { session, promoteLongs: false }).toArray();
+    return {
+      trip,
+      rows: rows.map(({ description, amountMinor, category, paymentDate, payerDisplayName }) => ({
+        description, amountMinor: amountMinor.toString(), category, paymentDate,
+        ...(kind === "group" ? { payerDisplayName: payerDisplayName || "Tripnest traveler" } : {}),
+      })),
+    };
+  });
+}
+
 export async function listExpenses(uid: string, tripId: string, {
   category, cursor, expenseId, kind = "personal", limit = 20,
 }: { category?: ExpenseCategory; cursor?: string; expenseId?: string; kind?: ExpenseLedgerKind; limit?: number } = {}) {
@@ -142,7 +169,7 @@ export async function listExpenses(uid: string, tripId: string, {
     page: Row[];
     categories: { category: ExpenseCategory; totalMinor: string; count: number }[];
   }>([
-    { $match: { tripId: id, ...(kind === "personal" ? { ownerId: uid } : {}) } },
+    { $match: ledgerFilter(id, uid, kind) },
     { $sort: { paymentDate: -1, _id: -1 } },
     { $facet: {
       categories: [
@@ -175,7 +202,7 @@ export async function getExpense(uid: string, tripId: string, expenseId: string,
   const trip = new ObjectId(tripId);
   const access = await ledgerAccess(db, uid, trip, kind);
   const [row] = await db.collection<Row>(expenseCollections[kind].rows).aggregate<Row>([
-    { $match: { _id: new ObjectId(expenseId), tripId: trip, ...(kind === "personal" ? { ownerId: uid } : {}) } },
+    { $match: { _id: new ObjectId(expenseId), ...ledgerFilter(trip, uid, kind) } },
     ...(access.active ? activityDetails(trip) : []),
     ...(kind === "group" ? payerDetails() : []),
   ], { promoteLongs: false }).toArray();
