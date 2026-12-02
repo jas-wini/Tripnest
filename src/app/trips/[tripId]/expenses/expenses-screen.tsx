@@ -66,6 +66,7 @@ export async function ExpensesScreen({ params, searchParams }: ExpensesPageProps
               <Link href={root}>Overview</Link><Link href={`${root}/ideas`}>Ideas</Link>
               <Link href={`${root}/itinerary`}>Itinerary</Link><Link href={`${root}/tasks`}>Tasks</Link>
               <Link href={personalPath} aria-current="page">Expenses</Link>
+              <Link href={`${root}/photos`}>Photos</Link>
               <Link href={`${root}/people`}>People</Link>
             </nav>}
           </header>

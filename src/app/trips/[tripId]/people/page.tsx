@@ -47,7 +47,8 @@ export default async function PeoplePage({ params }: { params: Promise<{ tripId:
           <nav className={shell.sections} aria-label="Trip sections">
             <Link href={root}>Overview</Link><Link href={`${root}/ideas`}>Ideas</Link>
             <Link href={`${root}/itinerary`}>Itinerary</Link><Link href={`${root}/tasks`}>Tasks</Link>
-            <Link href={`${root}/expenses`}>Expenses</Link><Link href={`${root}/people`} aria-current="page">People</Link>
+            <Link href={`${root}/expenses`}>Expenses</Link><Link href={`${root}/photos`}>Photos</Link>
+            <Link href={`${root}/people`} aria-current="page">People</Link>
           </nav>
         </header>
 

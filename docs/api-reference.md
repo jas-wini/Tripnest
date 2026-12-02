@@ -140,7 +140,7 @@ Both reports include trip name, travel dates, currency, report date, totals by c
 | `GET /T/photos/{photoId}/content` | Active member | — | `200` streamed image with its verified content type. Only ready photos are available. |
 | `DELETE /T/photos/{photoId}` | Active uploader or organizer | — | `204`. Immediately hides the photo and schedules object cleanup. |
 
-Use the returned method and headers to upload the bytes directly to private Cloudflare R2. The browser initializes and finalizes files individually so it can show per-photo results for a multi-select upload. The server verifies actual file size and image format before publication. If a staging URL expires, start a fresh upload for that file. Refreshing the album or retrying finalize recovers a successful response lost in transit. Published photo links point back to Tripnest, which verifies current membership each time.
+Uploads accept single-frame JPEG, PNG, or WebP up to 15 MB and 25 megapixels. The browser accepts up to 20 files per batch. Staging URLs expire after five minutes. Use the returned method and headers to upload the bytes directly to private Cloudflare R2. The browser initializes and finalizes files individually so it can show per-photo results for a multi-select upload. The server verifies actual file size and image format before publication. If a staging URL expires, start a fresh upload for that file. Refreshing the album or retrying finalize recovers a successful response lost in transit. Published photo links point back to Tripnest, which verifies current membership each time.
 
 ## 7. Contract checks
 

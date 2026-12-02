@@ -48,6 +48,7 @@ export default async function IdeasPage({ params, searchParams }: {
             <Link href={`/trips/${trip.id}/itinerary`}>Itinerary</Link>
             <Link href={`/trips/${trip.id}/tasks`}>Tasks</Link>
             <Link href={`/trips/${trip.id}/expenses`}>Expenses</Link>
+            <Link href={`/trips/${trip.id}/photos`}>Photos</Link>
             <Link href={`/trips/${trip.id}/people`}>People</Link>
           </nav>
         </header>

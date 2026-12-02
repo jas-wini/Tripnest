@@ -38,3 +38,9 @@ Invite rotation and email delivery, planning, expenses and PDF reports, R2 photo
 ### Email invitations
 
 To enable **Invite by email** in the People tab, set the server-only `RESEND_API_KEY` and `TRIPNEST_INVITE_FROM` in `.env.local` or the deployment environment. Use a sender address on a domain verified in Resend. Set `TRIPNEST_ORIGIN` to the deployed app’s browser origin for links recipients can open from their own devices. Organizers can still copy and share invite links when email is unavailable.
+
+### Trip photos
+
+Set `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and `R2_BUCKET` in `.env.local` or the deployment environment. Keep the R2 bucket private and scope the credentials to that bucket. Configure its CORS policy with the exact `TRIPNEST_ORIGIN` as an allowed origin, `PUT` as an allowed method, and `Content-Type` as an allowed header.
+
+Configure a scheduler to call `GET /api/internal/photo-cleanup` with `Authorization: Bearer <CRON_SECRET>` every few minutes. It removes deleted photos, abandoned staging uploads, and objects from interrupted publish attempts. No schedule is installed by the application.
