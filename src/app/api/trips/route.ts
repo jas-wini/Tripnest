@@ -45,7 +45,11 @@ export async function POST(request: Request) {
       return problem(400, "INVALID_REQUEST", "A valid Idempotency-Key is required.");
     }
     const body = await request.json().catch(() => null);
-    const result = validateTrip(body);
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return problem(400, "INVALID_REQUEST", "Enter trip details.");
+    }
+    const { cover, ...details } = body;
+    const result = validateTrip(details);
     if (!result) return problem(400, "INVALID_REQUEST", "Enter trip details.");
     if (Object.keys(result.fields).length) {
       return problem(422, "VALIDATION_FAILED", "Check the highlighted fields.", result.fields);
@@ -53,7 +57,7 @@ export async function POST(request: Request) {
     const pendingKeys = (request.headers.get("Pending-Trip-Keys") ?? "").split(",", maxPendingTripKeys)
       .map((value) => value.trim().toLowerCase())
       .filter((value) => value !== key && tripSubmissionKeyPattern.test(value));
-    const trip = await createTrip(user, result.input, key, pendingKeys, await prepareTripCover(body.cover));
+    const trip = await createTrip(user, result.input, key, pendingKeys, await prepareTripCover(cover));
     return NextResponse.json({ data: trip.summary }, {
       status: 201,
       headers: { ...headers, "Idempotency-Key": trip.key },

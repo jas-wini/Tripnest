@@ -10,7 +10,7 @@ Last updated 2026-12-02.
 
 Trip settings verification passed TypeScript, the production build, and synthetic Atlas checks for organizer permissions, delete eligibility, retry safety, invite revocation, and retained personal expense history and report data. Photo cleanup verification passed the production build and synthetic Atlas checks for cleanup jobs, retry safety, archive preserving photos, and rollback when a cleanup job cannot be written. The browser flow still needs a manual check.
 
-Trip covers passed the production build and synthetic Atlas checks for automatic and built-in selection, create retries, edit permissions, private reads, and upload replacement and deletion. Focused component checks verified unsupported and oversized cover files block Create and Save until the user selects a valid cover or explicitly keeps the previous one. The authenticated browser flow still needs a walkthrough.
+Trip covers passed the production build and synthetic Atlas checks for automatic and built-in selection, create retries, edit permissions, private reads, and upload replacement and deletion. Focused component checks verified unsupported and oversized cover files block Create and Save until the user selects a valid cover or explicitly keeps the previous one. After a signed-in browser found that the create route rejected covers, the route now validates cover and trip details separately. Route and Atlas fixture checks passed for automatic, built-in, and uploaded covers on create, and for uploading and reading a cover on an existing trip. A browser retest of create and a browser walkthrough of edit are pending.
 
 ## Implemented
 
