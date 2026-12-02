@@ -55,7 +55,7 @@ Last updated 2026-12-02.
 
 ## Production hotfix
 
-- Production returned HTTP 500 when Firebase Admin’s CommonJS dependency tried to load the ESM-only jose package. Next now bundles the dependency chain. Verified a restricted-runtime production build, TypeScript, and local signed-out page redirects and API authorization. Production signed-out redirects and API authorization recovered. Vercel received the approved existing Firebase and MongoDB configuration, and the production hostname was authorized in Firebase. A temporary account reached the session endpoint but session creation still returned 503. Added stage and error-code logging for diagnosis without logging credentials or tokens.
+- Production returned HTTP 500 when Firebase Admin’s CommonJS dependency tried to load the ESM-only jose package. Next now bundles the dependency chain. Verified a restricted-runtime production build, TypeScript, and local signed-out page redirects and API authorization. Production signed-out redirects and API authorization recovered. Vercel received the approved existing Firebase and MongoDB configuration, and the production hostname was authorized in Firebase. A temporary account reached the session endpoint but session creation still returned 503. Added stage and error-code logging for diagnosis without logging credentials or tokens. Production session creation recovered, while Trips and Expense History returned 503. MongoDB connection diagnostics now record error types and codes without recording the URI or server addresses.
 
 ## Reference documents
 
