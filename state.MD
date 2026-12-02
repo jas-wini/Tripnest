@@ -53,6 +53,10 @@ Last updated 2026-12-02.
 - Invite email delivery passed the production build and TypeScript checks. Atlas with a mocked Resend transport verified concurrent sends, safe retry after a timeout, replay, rate limits, revocation, and recipient privacy. Live delivery requires a verified sender and the server-only `RESEND_API_KEY` and `TRIPNEST_INVITE_FROM` variables.
 - Trip Photos passed the production build and TypeScript checks. Atlas with mocked storage verified image validation, publish retries, departure races, direct content access, delete permissions, and cleanup. A focused cursor check verified same-trip pagination and rejection of cross-trip cursors. Chrome with mocked routes verified a mobile batch retry without re-upload, viewer navigation, and deletion. The private development R2 bucket uses credentials in the ignored `.env.local`. A synthetic object verified live localhost CORS, a presigned PUT, authenticated read, and deletion. The full signed-in browser flow against R2, token rotation after setup output exposure, the cleanup schedule, and production deployment are pending.
 
+## CI setup
+
+- Turborepo 2.11.7 tags the root TypeScript check for Vercel CI. A clean npm install, the original typecheck, and the Turbo dry run and typecheck all passed. The build and server commands are outside the CI task selection.
+
 ## Reference documents
 
 - [Product requirements](docs/prd.md)
