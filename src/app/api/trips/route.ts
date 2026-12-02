@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { maxPendingTripKeys, tripSubmissionKeyPattern } from "@/lib/trip-input";
 import { getSessionUser } from "@/server/auth";
 import { createTrip, listTrips, tripCursor, TripSubmissionConflict, validateTrip } from "@/server/trips";
+import { InvalidTripCover, prepareTripCover } from "@/server/trip-cover";
 
 const headers = { "Cache-Control": "private, no-store" };
 
@@ -43,7 +44,8 @@ export async function POST(request: Request) {
     if (!key || !tripSubmissionKeyPattern.test(key)) {
       return problem(400, "INVALID_REQUEST", "A valid Idempotency-Key is required.");
     }
-    const result = validateTrip(await request.json().catch(() => null));
+    const body = await request.json().catch(() => null);
+    const result = validateTrip(body);
     if (!result) return problem(400, "INVALID_REQUEST", "Enter trip details.");
     if (Object.keys(result.fields).length) {
       return problem(422, "VALIDATION_FAILED", "Check the highlighted fields.", result.fields);
@@ -51,12 +53,13 @@ export async function POST(request: Request) {
     const pendingKeys = (request.headers.get("Pending-Trip-Keys") ?? "").split(",", maxPendingTripKeys)
       .map((value) => value.trim().toLowerCase())
       .filter((value) => value !== key && tripSubmissionKeyPattern.test(value));
-    const trip = await createTrip(user, result.input, key, pendingKeys);
+    const trip = await createTrip(user, result.input, key, pendingKeys, await prepareTripCover(body.cover));
     return NextResponse.json({ data: trip.summary }, {
       status: 201,
       headers: { ...headers, "Idempotency-Key": trip.key },
     });
   } catch (error) {
+    if (error instanceof InvalidTripCover) return problem(422, "VALIDATION_FAILED", error.message);
     if (error instanceof TripSubmissionConflict) {
       return problem(409, "IDEMPOTENCY_CONFLICT", "That submission key was already used for different trip details.");
     }

@@ -4,6 +4,8 @@ import { MongoServerError, ObjectId, type ClientSession, type Db, type Filter } 
 import { isCalendarDate } from "@/lib/trip-calendar";
 import { normalizeTripInput, type TripInput } from "@/lib/trip-input";
 import { getDatabase, getMongoClient } from "./database";
+import type { TripCover } from "@/lib/trip-cover";
+import { prepareTripCover, readTripCover, writeTripCover, type PreparedTripCover } from "./trip-cover";
 import { queuePhotoDeletion } from "./photos";
 
 type Trip = TripInput & {
@@ -11,9 +13,10 @@ type Trip = TripInput & {
   planningRevision: number;
   createdAt: Date;
   updatedAt: Date;
+  cover?: TripCover | null;
   archivedAt?: Date;
   deletedAt?: Date;
-  creation?: { userId: string; key: string; keys?: string[]; input: TripInput };
+  creation?: { userId: string; key: string; keys?: string[]; input: TripInput; cover?: TripCover | null; coverFingerprint?: string | null };
 };
 
 export class TripSubmissionConflict extends Error {}
@@ -55,9 +58,9 @@ export function validateTrip(value: unknown) {
   return { input, fields };
 }
 
-function summarize(trip: TripInput & { _id: ObjectId }, role: Role) {
+function summarize(trip: TripInput & { _id: ObjectId; cover?: TripCover | null }, role: Role) {
   const { _id, name, destination, startDate, endDate, currency } = trip;
-  return { id: _id.toHexString(), name, destination, startDate, endDate, currency, role };
+  return { id: _id.toHexString(), name, destination, startDate, endDate, currency, role, ...(trip.cover ? { cover: trip.cover } : {}) };
 }
 
 function inviteEncryptionKey() {
@@ -100,6 +103,7 @@ export async function createTrip(
   input: TripInput,
   submissionKey: string,
   pendingKeys: string[] = [],
+  cover?: PreparedTripCover,
 ) {
   const db = await getDatabase();
   const trips = db.collection<Trip>("trips");
@@ -112,10 +116,10 @@ export async function createTrip(
     const original = await trips.findOne(submission);
     if (!original?.creation) return null;
     const saved = original.creation.input;
-    if ((Object.keys(limits) as (keyof TripInput)[]).some((field) => saved[field] !== input[field])) {
+    if ((original.creation.coverFingerprint ?? null) !== (cover?.fingerprint ?? null) || (Object.keys(limits) as (keyof TripInput)[]).some((field) => saved[field] !== input[field])) {
       throw new TripSubmissionConflict();
     }
-    return { summary: summarize({ ...saved, _id: original._id }, "organizer"), key: original.creation.key };
+    return { summary: summarize({ ...saved, _id: original._id, cover: original.creation.cover }, "organizer"), key: original.creation.key };
   }
 
   const original = await originalResult();
@@ -146,7 +150,7 @@ export async function createTrip(
   await indexes;
 
   try {
-    if (pendingKeys.length) {
+    if (pendingKeys.length && !cover?.cover) {
       // Old browser fingerprints are opaque, so match their stored keys against committed trips.
       const legacy = await trips.findOne({
         "creation.userId": user.uid,
@@ -175,13 +179,15 @@ export async function createTrip(
     const now = new Date();
     const trip: Trip = {
       ...input, _id: new ObjectId(), planningRevision: 0, createdAt: now, updatedAt: now,
-      creation: { userId: user.uid, key: submissionKey, keys: [submissionKey], input },
+      cover: cover?.cover,
+      creation: { userId: user.uid, key: submissionKey, keys: [submissionKey], input, cover: cover?.cover, coverFingerprint: cover?.fingerprint },
     };
     const invite = initialInvite(trip._id, user.uid, now);
     const client = await getMongoClient();
 
     await client.withSession((session) => session.withTransaction(async () => {
       await trips.insertOne(trip, { session });
+      if (cover?.image) await writeTripCover(db, session, trip._id, cover.image);
       await ensureTripUser(db, user, now, session);
       await db.collection<Membership>("memberships").insertOne({
         _id: new ObjectId(), tripId: trip._id, userId: user.uid, role: "organizer",
@@ -593,8 +599,10 @@ export async function editTrip(uid: string, id: string, value: unknown) {
   if (typeof value !== "object" || !value || Array.isArray(value)) {
     throw new TripEditProblem(422, "VALIDATION_FAILED", "Enter valid trip details.");
   }
-  const entries = Object.entries(value);
-  if (!entries.length || entries.some(([key, field]) => !["name", "destination", "startDate", "endDate"].includes(key) || typeof field !== "string")) {
+  const { cover: coverInput, ...details } = value as Record<string, unknown>;
+  const hasCover = Object.hasOwn(value, "cover");
+  const entries = Object.entries(details);
+  if ((!entries.length && !hasCover) || entries.some(([key, field]) => !["name", "destination", "startDate", "endDate"].includes(key) || typeof field !== "string")) {
     throw new TripEditProblem(422, "VALIDATION_FAILED", "Edit the trip name, destination, or travel dates.");
   }
   const db = await getDatabase();
@@ -610,6 +618,7 @@ export async function editTrip(uid: string, id: string, value: unknown) {
     // Itinerary writes take the same lock before validating their activity dates.
     const trip = await trips.findOneAndUpdate({ _id: tripId }, { $inc: { planningRevision: 1 } }, { session, returnDocument: "after" });
     if (!trip) throw new TripEditProblem(404, "NOT_FOUND", "Trip not found.");
+    const cover = hasCover ? await prepareTripCover(coverInput) : undefined;
     const changes = Object.fromEntries(entries.map(([key, field]) => [key, (field as string).trim()]));
     const updated = { ...summarize(trip, member.role), ...changes };
     const { name, destination, startDate, endDate, currency } = updated;
@@ -622,8 +631,10 @@ export async function editTrip(uid: string, id: string, value: unknown) {
     }, { session, projection: { _id: 1 } })) {
       throw new TripEditProblem(409, "ACTIVITIES_OUTSIDE_TRIP", "The new dates would leave scheduled activities outside the trip. Move or remove those activities in the itinerary before saving.");
     }
-    await trips.updateOne({ _id: tripId }, { $set: { ...changes, updatedAt: new Date() } }, { session });
-    return updated;
+    const saved = { ...trip, ...changes, ...(cover ? { cover: cover.cover } : {}) };
+    await trips.updateOne({ _id: tripId }, { $set: { ...changes, ...(cover ? { cover: cover.cover } : {}), updatedAt: new Date() } }, { session });
+    if (cover) await writeTripCover(db, session, tripId, cover.image);
+    return summarize(saved, member.role);
   }, { writeConcern: { w: "majority" } }));
 }
 
@@ -671,6 +682,20 @@ export async function closeTrip(uid: string, id: string, action: "archive" | "de
         throw new TripEditProblem(409, "TRIP_DELETE_UNAVAILABLE", "Only trips no one else has joined and with no expenses can be deleted. You can archive this trip.");
       }
       await queuePhotoDeletion(db, session, { tripId }, now);
+      await writeTripCover(db, session, tripId);
     }
   }, { writeConcern: { w: "majority" } }));
+}
+
+export async function getTripCover(uid: string, id: string) {
+  if (!/^[0-9a-f]{24}$/i.test(id)) return undefined;
+  const tripId = new ObjectId(id);
+  const db = await getDatabase();
+  const client = await getMongoClient();
+  return client.withSession({ snapshot: true }, async session => {
+    const membership = await db.collection<Membership>("memberships").findOne(
+      { userId: uid, tripId, status: "active" }, { session, projection: { _id: 1 } },
+    );
+    return membership ? readTripCover(db, tripId, session) : undefined;
+  });
 }

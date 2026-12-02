@@ -46,12 +46,15 @@ Errors use a stable machine-readable code and a message suitable for display. A 
 | `POST /api/session` | Firebase ID token | `{idToken}` | `204` and sets the session cookie |
 | `DELETE /api/session` | Same-origin browser | — | `204` and clears the session cookie |
 | `GET /api/trips` | Signed-in user | Pagination | `200` active trip memberships with trip summaries and the viewer's role |
-| `POST /api/trips` | Signed-in user | `{name,destination,startDate,endDate,currency}` | `201` trip summary. Creates organizer membership and initial invite atomically. |
+| `POST /api/trips` | Signed-in user | `{name,destination,startDate,endDate,currency,cover?}` | `201` trip summary. Creates organizer membership and initial invite atomically. |
 | `GET /T` | Active member | — | `200` trip overview with confirmed details, viewer's role, next activity or `null`, and a preview of the viewer's upcoming open tasks |
-| `PATCH /T` | Organizer | Any of `name,destination,startDate,endDate` | `200` updated trip summary. A date range that strands an itinerary item returns `409 ACTIVITIES_OUTSIDE_TRIP`. The organizer must move or remove the affected items before saving. |
+| `PATCH /T` | Organizer | Any of `name,destination,startDate,endDate,cover` | `200` updated trip summary. A date range that strands an itinerary item returns `409 ACTIVITIES_OUTSIDE_TRIP`. The organizer must move or remove the affected items before saving. |
 | `POST /T` | Organizer | `action` is `archive` or `delete` | `204` on success or a retry of the same completed action. Both actions hide the trip and revoke its active invitation. Archive preserves read-only personal expense access and PDF downloads. Delete queues published trip photos for removal and returns `409 TRIP_DELETE_UNAVAILABLE` if another traveler ever joined or any expense remains. |
+| `GET /T/cover` | Active member | — | `200 image/webp` for an uploaded cover, served with private, no-store caching. |
 | `GET /T/members` | Active member | Pagination | `200` active members with `userId,displayName,role,joinedAt` |
 | `DELETE /T/members/me` | Traveler | — | `204`. Ends shared access and atomically unassigns open tasks. Earlier expenses and photos remain with the trip. Repeating the request as the same former traveler returns `204`. |
+
+Trip cover writes accept `null` for automatic selection, a built-in ID (`travel`, `goa`, `jaipur`, `kochi`), or `{image}` with a base64-encoded JPEG, PNG, or WebP up to 2 MB before encoding. Trip summaries include `cover` for an explicit choice. Uploaded covers use the value `upload`.
 
 Trip creation requires an `Idempotency-Key` header with a UUID v4. Retry the same request with the same key to receive the original `201` summary. Keys are scoped to the signed-in user. Reusing a key with different trip details returns `409 IDEMPOTENCY_CONFLICT`.
 

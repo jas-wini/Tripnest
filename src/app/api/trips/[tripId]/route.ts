@@ -3,6 +3,7 @@ import { nextItineraryActivity } from "@/server/itinerary";
 import { upcomingTasks } from "@/server/tasks";
 import { getSessionUser } from "@/server/auth";
 import { closeTrip, editTrip, getTripForMember, TripEditProblem } from "@/server/trips";
+import { InvalidTripCover } from "@/server/trip-cover";
 import { privateHeaders, tripProblem } from "@/server/trip-api";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ tripId: string }> }) {
@@ -32,6 +33,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ tr
     const data = await editTrip(user.uid, (await params).tripId, await request.json().catch(() => null));
     return NextResponse.json({ data }, { headers: privateHeaders });
   } catch (error) {
+    if (error instanceof InvalidTripCover) return tripProblem(422, "VALIDATION_FAILED", error.message);
     if (error instanceof TripEditProblem) return tripProblem(error.status, error.code, error.message);
     return tripProblem(503, "SERVICE_UNAVAILABLE", "Trip changes could not be confirmed. Try again.");
   }

@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { signInPath } from "@/app/sign-in/return-path";
+import type { TripCover } from "@/lib/trip-cover";
+import { encodeTripCover, TripCoverPicker, type CoverChoice } from "../trip-cover-picker";
 import styles from "../trip-presentation.module.css";
 
 type Details = { name: string; destination: string; startDate: string; endDate: string };
@@ -14,11 +16,14 @@ const fields = [
   { name: "endDate", label: "End date", type: "date" },
 ] as const;
 
-export function EditTrip({ trip }: { trip: Details & { id: string } }) {
+export function EditTrip({ trip }: { trip: Details & { id: string; cover?: TripCover } }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const [original, setOriginal] = useState<Details>(trip);
   const [draft, setDraft] = useState<Details>(trip);
+  const [originalCover, setOriginalCover] = useState(trip.cover ?? null);
+  const [coverError, setCoverError] = useState("");
+  const [cover, setCover] = useState<CoverChoice>(trip.cover ?? null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ message: string; code?: string }>();
   const [saved, setSaved] = useState(false);
@@ -26,10 +31,11 @@ export function EditTrip({ trip }: { trip: Details & { id: string } }) {
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || coverError) return;
     const changes = Object.fromEntries(fields.flatMap(({ name }) =>
       draft[name].trim() === original[name] ? [] : [[name, draft[name].trim()]]));
-    if (!Object.keys(changes).length) {
+    const coverChanged = cover !== "upload" && cover !== originalCover;
+    if (!Object.keys(changes).length && !coverChanged) {
       dialog.current?.close();
       return;
     }
@@ -37,7 +43,7 @@ export function EditTrip({ trip }: { trip: Details & { id: string } }) {
     setError(undefined);
     try {
       const response = await fetch(`/api${path}`, {
-        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(changes),
+        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(coverChanged ? { ...changes, cover: await encodeTripCover(cover) } : changes),
       });
       if (!response.ok) {
         const payload = await response.json().catch(() => null);
@@ -58,6 +64,9 @@ export function EditTrip({ trip }: { trip: Details & { id: string } }) {
     <button className={styles.headerLink} type="button" onClick={() => {
       setOriginal(trip);
       setDraft(trip);
+      setOriginalCover(trip.cover ?? null);
+      setCover(trip.cover ?? null);
+      setCoverError("");
       setSaved(false);
       setError(undefined);
       dialog.current?.showModal();
@@ -73,13 +82,14 @@ export function EditTrip({ trip }: { trip: Details & { id: string } }) {
             maxLength={"maxLength" in field ? field.maxLength : undefined}
             onChange={event => setDraft(current => ({ ...current, [field.name]: event.target.value }))} />
         </label>)}
+        <TripCoverPicker value={cover} onChange={setCover} disabled={busy} error={coverError} onError={setCoverError} />
         {error && <p className={styles.error} role="alert">{error.message}{" "}
           {error.code === "ACTIVITIES_OUTSIDE_TRIP" && <Link href={`${path}/itinerary`}>Open itinerary</Link>}
           {error.code === "AUTH_REQUIRED" && <Link href={signInPath(path)}>Sign in</Link>}
         </p>}
         <div className={styles.editActions}>
           <button type="button" className={styles.headerLink} disabled={busy} onClick={() => dialog.current?.close()}>Cancel</button>
-          <button type="submit" className={styles.action} disabled={busy}>{busy ? "Saving…" : "Save changes"}</button>
+          <button type="submit" className={styles.action} disabled={busy || Boolean(coverError)}>{busy ? "Saving…" : "Save changes"}</button>
         </div>
       </form>
     </dialog>

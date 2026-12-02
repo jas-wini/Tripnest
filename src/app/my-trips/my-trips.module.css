@@ -241,14 +241,10 @@
 
 .photo {
   position: relative;
-  display: grid;
-  place-items: center;
   overflow: hidden;
   aspect-ratio: 4 / 3;
   border-radius: 10px;
-  background: repeating-linear-gradient(#f4ebe1 0 25px, #eaddce 25px 26px);
-  color: var(--plum);
-  font: 800 32px/1 var(--display);
+  background: #f4ebe1;
 }
 
 .photo img {
@@ -257,7 +253,6 @@
 
 .featured .photo {
   aspect-ratio: 16 / 9;
-  font-size: 64px;
 }
 
 .listHeading {

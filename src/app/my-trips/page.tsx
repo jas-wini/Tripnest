@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { tripCoverSource } from "@/lib/trip-cover";
 import { tripCalendar } from "@/lib/trip-calendar";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -27,21 +28,9 @@ function DateRange({ trip }: { trip: TripSummary }) {
 }
 
 function TripPhoto({ trip, featured = false }: { trip: TripSummary; featured?: boolean }) {
-  const place = trip.destination.split(",")[0].trim().toLowerCase();
-  const photos: Record<string, string> = {
-    goa: "chapora-river.jpg",
-    "north goa": "chapora-river.jpg",
-    jaipur: "my-trips-jaipur.jpg",
-    kochi: "my-trips-kochi.jpg",
-  };
-  const photo = Object.hasOwn(photos, place) ? photos[place] : undefined;
   return (
     <div className={styles.photo} aria-hidden="true">
-      {photo ? (
-        <Image src={`/images/${photo}`} alt="" fill sizes={featured ? "(min-width: 768px) 460px, 90vw" : "112px"} />
-      ) : (
-        <span>{Array.from(trip.destination)[0]?.toLocaleUpperCase("en")}</span>
-      )}
+      <Image src={tripCoverSource(trip)} alt="" fill unoptimized={trip.cover === "upload"} sizes={featured ? "(min-width: 768px) 460px, 90vw" : "112px"} />
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { maxPendingTripKeys, normalizeTripInput, tripSubmissionKeyPattern } from "@/lib/trip-input";
 import { newTripPath, signInPath } from "../../sign-in/return-path";
+import { encodeTripCover, TripCoverPicker, type CoverChoice } from "../trip-cover-picker";
 import styles from "../trips.module.css";
 
 const submissionStoragePrefix = "tripnest.tripSubmission.";
@@ -42,6 +43,8 @@ export function TripForm({ currencies }: { currencies: string[] }) {
   const submissionKeys = useRef(new Map<string, string>());
   const [destination, setDestination] = useState("");
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const [coverError, setCoverError] = useState("");
+  const [cover, setCover] = useState<CoverChoice>(null);
   const [currency, setCurrency] = useState("");
   const [fields, setFields] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
@@ -53,7 +56,7 @@ export function TripForm({ currencies }: { currencies: string[] }) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || coverError) return;
     const data = normalizeTripInput(Object.fromEntries(new FormData(event.currentTarget)));
     setShowSuggestions(false);
     setError("");
@@ -65,7 +68,7 @@ export function TripForm({ currencies }: { currencies: string[] }) {
     }
     setBusy(true);
     try {
-      const body = JSON.stringify(data);
+      const body = JSON.stringify(cover && cover !== "upload" ? { ...data, cover: await encodeTripCover(cover) } : data);
       const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body));
       const storageKey = submissionStoragePrefix + Array.from(new Uint8Array(digest), (byte) =>
         byte.toString(16).padStart(2, "0")
@@ -190,10 +193,12 @@ export function TripForm({ currencies }: { currencies: string[] }) {
           <small>Currency is fixed after the trip is created.</small>
         </div>
 
+        <TripCoverPicker value={cover} onChange={setCover} disabled={busy} error={coverError} onError={setCoverError} />
+
         {error && <p className={styles.error} role="alert">{error}</p>}
         <div className={styles.actions}>
           <Link href="/my-trips" className={styles.secondary}>Cancel</Link>
-          <button type="submit" className={styles.primary}>{busy ? "Creating trip…" : "Create trip"}</button>
+          <button type="submit" className={styles.primary} disabled={busy || Boolean(coverError)}>{busy ? "Creating trip…" : "Create trip"}</button>
         </div>
       </fieldset>
     </form>

@@ -1,0 +1,46 @@
+.picker {
+  min-inline-size: 0;
+  display: grid;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 12px;
+  border: 1px solid #dacec1;
+  border-radius: 10px;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.picker .option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.option img {
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.picker .option input[type="radio"] {
+  width: auto;
+  min-height: 0;
+  margin: 0 4px 0 0;
+  padding: 0;
+}
+
+.keep {
+  display: block;
+  margin-top: 6px;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  color: var(--plum, inherit);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

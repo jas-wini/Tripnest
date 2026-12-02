@@ -56,7 +56,7 @@
   background: var(--paper);
 }
 
-.form fieldset {
+.form > fieldset {
   display: grid;
   gap: 8px;
   min-width: 0;
