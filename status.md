@@ -57,6 +57,11 @@ Last updated 2026-12-02.
 
 - Added the Tripnest suitcase favicon. The production build and localhost dev server both served the icon, and the homepage linked to it.
 
+## Production
+
+- Next bundles Firebase Admin’s dependency chain to resolve the Vercel ES module startup failure. The linked Vercel project uses the approved existing Firebase and Atlas services. Production Firebase session creation, My Trips, and both database-backed read APIs passed after Atlas network access was updated. Firebase and MongoDB diagnostics log error types and codes without logging credentials.
+- The Tripnest Dev Atlas IP access list has an approved permanent IPv4 rule for Vercel’s dynamic outbound addresses. Atlas still authenticates each connection.
+
 ## Reference documents
 
 - [Product requirements](docs/prd.md)
