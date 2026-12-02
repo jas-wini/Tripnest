@@ -84,7 +84,7 @@ export default async function ItineraryPage({ params, searchParams }: {
             <Link href={`/trips/${trip.id}/people`}>People</Link>
             </nav>
           </div>
-          <DestinationFrame destination={trip.destination} context="overview" />
+          <DestinationFrame destination={trip.destination} id={trip.id} cover={trip.cover} context="overview" />
         </section>
 
         <nav className={styles.filters} aria-label="Day filters">

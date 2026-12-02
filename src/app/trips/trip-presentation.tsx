@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { tripCoverSource, type TripCover } from "@/lib/trip-cover";
 import styles from "./trip-presentation.module.css";
 
 const dates = new Intl.DateTimeFormat("en-GB", {
@@ -45,25 +46,20 @@ export function TripHeader({ name, signedIn, signInHref, expenseHistory }: {
   );
 }
 
-export function DestinationFrame({ destination, context }: { destination: string; context: "overview" | "invite" }) {
+export function DestinationFrame({ destination, context, id, cover }: {
+  destination: string; context: "overview" | "invite"; id?: string; cover?: TripCover;
+}) {
   const place = destination.split(",")[0].trim().toLowerCase();
-  const photo = ["goa", "north goa"].includes(place)
-    ? { file: context === "overview" ? "overview-goa.jpg" : "join-goa.jpg", caption: "Chapora River, North Goa" }
-    : place === "jaipur"
-      ? { file: "my-trips-jaipur.jpg", caption: "Jaipur, India" }
-      : place === "kochi"
-        ? { file: "my-trips-kochi.jpg", caption: "Kochi, India" }
-        : null;
+  const goaPhoto = !cover && ["goa", "north goa"].includes(place);
+  const src = goaPhoto
+    ? `/images/${context === "overview" ? "overview-goa.jpg" : "join-goa.jpg"}`
+    : tripCoverSource({ destination, id, cover });
   return (
     <figure className={styles.frame}>
-      {photo ? (
-        <div className={styles.image}>
-          <Image src={`/images/${photo.file}`} alt="" fill sizes="(min-width: 800px) 440px, 90vw" />
-        </div>
-      ) : (
-        <div className={styles.imageFallback} aria-hidden="true">{initials(destination)}</div>
-      )}
-      <figcaption>{photo?.caption ?? destination}</figcaption>
+      <div className={styles.image}>
+        <Image src={src} alt="" fill unoptimized={cover === "upload"} sizes="(min-width: 800px) 440px, 90vw" />
+      </div>
+      <figcaption>{goaPhoto ? "Chapora River, North Goa" : destination}</figcaption>
     </figure>
   );
 }

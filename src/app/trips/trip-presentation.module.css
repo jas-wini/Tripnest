@@ -255,24 +255,16 @@
   background: var(--oat);
 }
 
-.image,
-.imageFallback {
+.image {
   position: relative;
-  display: grid;
-  place-items: center;
   overflow: hidden;
   aspect-ratio: 16/9;
+  background: var(--oat);
   border-radius: 9px;
 }
 
 .image img {
   object-fit: cover;
-}
-
-.imageFallback {
-  background: repeating-linear-gradient(#f4ebe1 0 25px, #eaddce 25px 26px);
-  color: var(--plum);
-  font: 800 42px var(--display);
 }
 
 .frame figcaption {

@@ -87,7 +87,7 @@ export default async function TripOverview({ params }: { params: Promise<{ tripI
             </section>
           </div>
           <section className={`${styles.panel} ${styles.facts}`} aria-labelledby="details-heading">
-            <DestinationFrame destination={trip.destination} context="overview" />
+            <DestinationFrame destination={trip.destination} id={trip.id} cover={trip.cover} context="overview" />
             <h2 id="details-heading">Trip facts &amp; details</h2>
             <dl className={styles.factsList}>
               <div><dt>Destination</dt><dd>{trip.destination}</dd></div>
