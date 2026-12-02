@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { nextItineraryActivity } from "@/server/itinerary";
 import { upcomingTasks } from "@/server/tasks";
 import { getSessionUser } from "@/server/auth";
-import { editTrip, getTripForMember, TripEditProblem } from "@/server/trips";
+import { closeTrip, editTrip, getTripForMember, TripEditProblem } from "@/server/trips";
 import { privateHeaders, tripProblem } from "@/server/trip-api";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ tripId: string }> }) {
@@ -34,5 +34,28 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ tr
   } catch (error) {
     if (error instanceof TripEditProblem) return tripProblem(error.status, error.code, error.message);
     return tripProblem(503, "SERVICE_UNAVAILABLE", "Trip changes could not be confirmed. Try again.");
+  }
+}
+
+export async function POST(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
+  const origin = process.env.TRIPNEST_ORIGIN;
+  if (!origin) return tripProblem(503, "SERVICE_UNAVAILABLE", "Trip settings are temporarily unavailable.");
+  if (request.headers.get("Origin") !== origin) return tripProblem(403, "CSRF_FAILED", "Request origin is not allowed.");
+  try {
+    const user = await getSessionUser();
+    if (!user) return tripProblem(401, "AUTH_REQUIRED", "Sign in to close this trip.");
+    if (request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
+      return tripProblem(400, "INVALID_REQUEST", "A JSON request is required.");
+    }
+    const body = await request.json().catch(() => null);
+    const action = body?.action;
+    if (action !== "archive" && action !== "delete") {
+      return tripProblem(422, "VALIDATION_FAILED", "Choose whether to archive or delete this trip.");
+    }
+    await closeTrip(user.uid, (await params).tripId, action);
+    return new NextResponse(null, { status: 204, headers: privateHeaders });
+  } catch (error) {
+    if (error instanceof TripEditProblem) return tripProblem(error.status, error.code, error.message);
+    return tripProblem(503, "SERVICE_UNAVAILABLE", "The change could not be confirmed. Try again.");
   }
 }

@@ -218,13 +218,21 @@ export async function removePhoto(uid: string, trip: string, photo: string) {
     const row = await photos.findOne({ _id, tripId, status: { $in: ["ready", "deleting", "deleted"] } }, { session });
     if (!row) missing();
     if (row.uploaderId !== uid && actor.role !== "organizer") throw new PhotoProblem(403, "FORBIDDEN", "Only the uploader or organizer can delete this photo.");
-    if (row.status !== "ready") return;
-    const now = new Date();
-    await photos.updateOne({ _id }, { $set: { status: "deleting", deletedAt: now, updatedAt: now } }, { session });
-    if (row.publishedKey) await db.collection<Cleanup>("photoCleanup").insertOne({
-      _id: row.publishedKey, photoId: _id, dueAt: now,
-    }, { session });
+    if (row.status === "ready") await queuePhotoDeletion(db, session, { tripId, _id }, new Date());
   }));
+}
+
+export async function queuePhotoDeletion(db: Db, session: ClientSession, scope: { tripId: ObjectId; _id?: ObjectId }, now: Date) {
+  const photos = db.collection<Photo>("photos");
+  const filter = { ...scope, status: "ready" as const };
+  const rows = await photos.find<Pick<Photo, "_id" | "publishedKey">>(filter, {
+    session, projection: { _id: 1, publishedKey: 1 },
+  }).toArray();
+  if (!rows.length) return;
+
+  await photos.updateMany(filter, { $set: { status: "deleting", deletedAt: now, updatedAt: now } }, { session });
+  const jobs = rows.flatMap(({ _id, publishedKey }) => publishedKey ? [{ _id: publishedKey, photoId: _id, dueAt: now }] : []);
+  if (jobs.length) await db.collection<Cleanup>("photoCleanup").insertMany(jobs, { session });
 }
 
 export async function cleanupPhotoObjects() {

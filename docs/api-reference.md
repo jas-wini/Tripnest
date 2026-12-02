@@ -49,6 +49,7 @@ Errors use a stable machine-readable code and a message suitable for display. A 
 | `POST /api/trips` | Signed-in user | `{name,destination,startDate,endDate,currency}` | `201` trip summary. Creates organizer membership and initial invite atomically. |
 | `GET /T` | Active member | — | `200` trip overview with confirmed details, viewer's role, next activity or `null`, and a preview of the viewer's upcoming open tasks |
 | `PATCH /T` | Organizer | Any of `name,destination,startDate,endDate` | `200` updated trip summary. A date range that strands an itinerary item returns `409 ACTIVITIES_OUTSIDE_TRIP`. The organizer must move or remove the affected items before saving. |
+| `POST /T` | Organizer | `action` is `archive` or `delete` | `204` on success or a retry of the same completed action. Both actions hide the trip and revoke its active invitation. Archive preserves read-only personal expense access and PDF downloads. Delete queues published trip photos for removal and returns `409 TRIP_DELETE_UNAVAILABLE` if another traveler ever joined or any expense remains. |
 | `GET /T/members` | Active member | Pagination | `200` active members with `userId,displayName,role,joinedAt` |
 | `DELETE /T/members/me` | Traveler | — | `204`. Ends shared access and atomically unassigns open tasks. Earlier expenses and photos remain with the trip. Repeating the request as the same former traveler returns `204`. |
 

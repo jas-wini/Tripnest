@@ -12,7 +12,7 @@ type HistoryRow = {
   endDate: string;
   currency: string;
   role: "organizer" | "traveler";
-  status: "active" | "left";
+  status: "active" | "left" | "archived";
   paymentCount: number;
   totalMinor: string;
 };
@@ -35,10 +35,10 @@ export async function listExpenseHistory(uid: string, limit: number, cursor?: st
     totals: { currency: string; totalMinor: string }[];
     counts: { tripCount: number; recordedTripCount: number }[];
   }>([
-    { $match: { userId: uid, status: { $in: ["active", "left"] } } },
+    { $match: { userId: uid, status: { $in: ["active", "left", "archived"] } } },
     { $lookup: {
       from: "trips", localField: "tripId", foreignField: "_id", as: "trip",
-      pipeline: [{ $project: { name: 1, startDate: 1, endDate: 1, currency: 1 } }],
+      pipeline: [{ $match: { deletedAt: { $exists: false } } }, { $project: { name: 1, startDate: 1, endDate: 1, currency: 1 } }],
     } },
     { $unwind: "$trip" },
     { $lookup: {

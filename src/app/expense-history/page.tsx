@@ -74,7 +74,7 @@ export default async function ExpenseHistory({ searchParams }: {
                   <div className={styles.details}>
                     <div className={styles.title}>
                       <h3>{trip.name}</h3>
-                      <span className={shell.role}>{trip.status === "left" ? "You left this trip" : trip.role === "organizer" ? "Organizer" : "Traveler"}</span>
+                      <span className={shell.role}>{trip.status === "archived" ? "Archived trip" : trip.status === "left" ? "You left this trip" : trip.role === "organizer" ? "Organizer" : "Traveler"}</span>
                     </div>
                     <p>{tripDates(trip.startDate, trip.endDate)} · {trip.currency}</p>
                   </div>

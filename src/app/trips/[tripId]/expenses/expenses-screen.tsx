@@ -56,7 +56,7 @@ export async function ExpensesScreen({ params, searchParams }: ExpensesPageProps
           <header className={shell.tripHero}>
             <div className={shell.tripTitle}>
               <h1>{ledger.trip.name}</h1>
-              <span className={shell.role}>{ledger.trip.role === "organizer" ? "Organizer" : ledger.trip.active ? "Traveler" : "Former traveler"}</span>
+              <span className={shell.role}>{ledger.trip.archived ? "Archived trip" : ledger.trip.role === "organizer" ? "Organizer" : ledger.trip.active ? "Traveler" : "Former traveler"}</span>
             </div>
             <ul className={shell.metadata}>
               {ledger.trip.destination && <li>{ledger.trip.destination}</li>}

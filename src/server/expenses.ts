@@ -7,9 +7,10 @@ import { isCalendarDate } from "@/lib/trip-calendar";
 import { getDatabase, getMongoClient } from "./database";
 
 type LedgerTrip = {
+  archivedAt?: Date;
   _id: ObjectId; name: string; destination: string; startDate: string; endDate: string; currency: string;
 };
-type Membership = { status: "active" | "left"; role: "organizer" | "traveler" };
+type Membership = { status: "active" | "left" | "archived"; role: "organizer" | "traveler" };
 type Row = Omit<Expense, "id" | "amountMinor" | "itineraryItemId" | "createdBy" | "payerId" | "payerDisplayName"> & {
   _id: ObjectId; tripId: ObjectId; ownerId?: string; createdBy?: string; payerId?: string; payerDisplayName?: string; amountMinor: Long;
   itineraryItemId?: ObjectId; createdAt: Date; updatedAt: Date;
@@ -75,15 +76,17 @@ export function parseExpense(value: unknown, create: boolean, kind: ExpenseLedge
 
 async function ledgerAccess(db: Db, uid: string, tripId: ObjectId, kind: ExpenseLedgerKind, session?: ClientSession) {
   const member = await db.collection<Membership>("memberships").findOne(
-    { tripId, userId: uid, status: kind === "group" ? "active" : { $in: ["active", "left"] } }, { session },
+    { tripId, userId: uid, status: kind === "group" ? "active" : { $in: ["active", "left", "archived"] } }, { session },
   );
   if (!member) missing();
-  const trip = await db.collection<LedgerTrip>("trips").findOne({ _id: tripId }, { session });
-  if (!trip) missing();
+  const trip = await db.collection<LedgerTrip>("trips").findOne({ _id: tripId, deletedAt: { $exists: false } }, { session });
+  if (!trip || (kind === "group" && trip.archivedAt)) missing();
+  const active = member.status === "active" && !trip.archivedAt;
   return {
     id: trip._id.toHexString(), name: trip.name, startDate: trip.startDate, endDate: trip.endDate, currency: trip.currency,
-    active: member.status === "active",
-    ...(member.status === "active" ? { destination: trip.destination, role: member.role } : {}),
+    active,
+    archived: member.status !== "left" && Boolean(trip.archivedAt),
+    ...(active ? { destination: trip.destination, role: member.role } : {}),
   };
 }
 
@@ -230,7 +233,7 @@ export async function writeExpense(uid: string, tripId: string, operation: Opera
 
   return client.withSession(session => session.withTransaction(async () => {
     const access = await ledgerAccess(db, uid, trip, kind, session);
-    if (!access.active) throw new ExpenseProblem(403, "FORBIDDEN", "Former travelers can only read their personal expenses.");
+    if (!access.active) throw new ExpenseProblem(403, "FORBIDDEN", "This personal expense ledger is read-only.");
 
     // Lock the trip first when coordinating itinerary or multiple membership writes.
     if (kind === "group" || (operation.kind !== "delete" && operation.changes.itineraryItemId)) {

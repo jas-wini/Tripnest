@@ -74,7 +74,7 @@ async function loadTrips(uid: string, today: string, page: ReturnType<typeof rea
   };
 }
 
-export default async function MyTrips({ searchParams }: { searchParams: Promise<{ cursor?: string | string[] }> }) {
+export default async function MyTrips({ searchParams }: { searchParams: Promise<{ cursor?: string | string[]; closed?: string }> }) {
   const user = await getSessionUser();
   if (!user) redirect("/sign-in");
 
@@ -116,6 +116,9 @@ export default async function MyTrips({ searchParams }: { searchParams: Promise<
           <div><h1>My Trips</h1><p>Trips you organize or have joined.</p></div>
           <Link className={styles.create} href="/trips/new"><span aria-hidden="true">+</span> Create trip</Link>
         </div>
+
+        {query.closed === "archive" && <p role="status">Trip archived. Your personal expenses are in <Link href="/expense-history">Expense history</Link>.</p>}
+        {query.closed === "delete" && <p role="status">Trip deleted.</p>}
 
         {!trips && <div className={styles.empty} role="status">
           Trips are temporarily unavailable. <Link href="/my-trips">Try again</Link>

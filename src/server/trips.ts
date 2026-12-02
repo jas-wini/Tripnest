@@ -4,12 +4,15 @@ import { MongoServerError, ObjectId, type ClientSession, type Db, type Filter } 
 import { isCalendarDate } from "@/lib/trip-calendar";
 import { normalizeTripInput, type TripInput } from "@/lib/trip-input";
 import { getDatabase, getMongoClient } from "./database";
+import { queuePhotoDeletion } from "./photos";
 
 type Trip = TripInput & {
   _id: ObjectId;
   planningRevision: number;
   createdAt: Date;
   updatedAt: Date;
+  archivedAt?: Date;
+  deletedAt?: Date;
   creation?: { userId: string; key: string; keys?: string[]; input: TripInput };
 };
 
@@ -20,7 +23,7 @@ type Membership = {
   tripId: ObjectId;
   userId: string;
   role: Role;
-  status: "active" | "left";
+  status: "active" | "left" | "archived";
   joinedAt: Date;
   writeRevision: number;
   leftAt?: Date;
@@ -370,7 +373,7 @@ export async function redeemInvite(user: TripUser, token: string, now = new Date
     );
     if (!invite) return null;
 
-    const trip = await db.collection<Trip>("trips").findOne({ _id: invite.tripId }, { session });
+    const trip = await db.collection<Trip>("trips").findOne({ _id: invite.tripId, archivedAt: { $exists: false }, deletedAt: { $exists: false } }, { session });
     if (!trip) return null;
     const memberships = db.collection<Membership>("memberships");
     const selector = { tripId: trip._id, userId: user.uid };
@@ -433,7 +436,7 @@ export async function leaveTrip(uid: string, id: string) {
   const memberships = db.collection<Membership>("memberships");
   return client.withSession(session => session.withTransaction(async () => {
     const member = await memberships.findOne({ tripId, userId: uid }, { session });
-    if (!member) return "missing";
+    if (!member || member.status === "archived") return "missing";
     if (member.role !== "traveler") return "forbidden";
     if (member.status === "left") return "left";
 
@@ -621,5 +624,53 @@ export async function editTrip(uid: string, id: string, value: unknown) {
     }
     await trips.updateOne({ _id: tripId }, { $set: { ...changes, updatedAt: new Date() } }, { session });
     return updated;
+  }, { writeConcern: { w: "majority" } }));
+}
+
+export async function closeTrip(uid: string, id: string, action: "archive" | "delete") {
+  const notFound = () => new TripEditProblem(404, "NOT_FOUND", "Trip not found.");
+  if (!/^[0-9a-f]{24}$/i.test(id)) throw notFound();
+  const tripId = new ObjectId(id);
+  const client = await getMongoClient();
+  const db = await getDatabase();
+  const trips = db.collection<Trip>("trips");
+  const memberships = db.collection<Membership>("memberships");
+
+  await client.withSession(session => session.withTransaction(async () => {
+    const member = await memberships.findOne({ tripId, userId: uid, status: { $in: ["active", "archived"] } }, { session });
+    if (!member) throw notFound();
+    if (member.role !== "organizer") throw new TripEditProblem(403, "FORBIDDEN", "Only the organizer can close this trip.");
+
+    const trip = await trips.findOne({ _id: tripId }, { session });
+    if (!trip) throw notFound();
+    if (trip.deletedAt || trip.archivedAt) {
+      if ((trip.deletedAt && action === "delete") || (trip.archivedAt && action === "archive")) return;
+      throw new TripEditProblem(409, "TRIP_ALREADY_CLOSED", "This trip has already been closed.");
+    }
+
+    const now = new Date();
+    await trips.updateOne({ _id: tripId }, {
+      $set: { updatedAt: now, ...(action === "archive" ? { archivedAt: now } : { deletedAt: now }) },
+      $inc: { planningRevision: 1 },
+    }, { session });
+    // Redemption writes the invite. Expense and planning mutations write membership or trip revisions.
+    await db.collection<Invite>("invites").updateOne({ tripId, status: "active" }, {
+      $set: { status: "revoked", revokedAt: now },
+      $unset: { encryptedToken: "" },
+      $inc: { writeRevision: 1 },
+    }, { session });
+    await memberships.updateMany({ tripId, status: "active" }, {
+      $set: { status: "archived" }, $inc: { writeRevision: 1 },
+    }, { session });
+
+    if (action === "delete") {
+      const options = { session, projection: { _id: 1 } };
+      if (await memberships.findOne({ tripId, userId: { $ne: uid } }, options)
+        || await db.collection("personalExpenses").findOne({ tripId }, options)
+        || await db.collection("groupExpenses").findOne({ tripId }, options)) {
+        throw new TripEditProblem(409, "TRIP_DELETE_UNAVAILABLE", "Only trips no one else has joined and with no expenses can be deleted. You can archive this trip.");
+      }
+      await queuePhotoDeletion(db, session, { tripId }, now);
+    }
   }, { writeConcern: { w: "majority" } }));
 }
