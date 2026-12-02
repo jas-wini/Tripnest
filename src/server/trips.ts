@@ -578,3 +578,48 @@ export async function resolveInviteContinuation(reference: string, user: { email
   }
   return { status: "ready", token: decryptInvite(tripId, encryptedToken) } as const;
 }
+
+export class TripEditProblem extends Error {
+  constructor(public status: number, public code: string, message: string) {
+    super(message);
+  }
+}
+
+export async function editTrip(uid: string, id: string, value: unknown) {
+  if (!/^[0-9a-f]{24}$/i.test(id)) throw new TripEditProblem(404, "NOT_FOUND", "Trip not found.");
+  if (typeof value !== "object" || !value || Array.isArray(value)) {
+    throw new TripEditProblem(422, "VALIDATION_FAILED", "Enter valid trip details.");
+  }
+  const entries = Object.entries(value);
+  if (!entries.length || entries.some(([key, field]) => !["name", "destination", "startDate", "endDate"].includes(key) || typeof field !== "string")) {
+    throw new TripEditProblem(422, "VALIDATION_FAILED", "Edit the trip name, destination, or travel dates.");
+  }
+  const db = await getDatabase();
+  const client = await getMongoClient();
+  const tripId = new ObjectId(id);
+  const trips = db.collection<Trip>("trips");
+
+  return client.withSession(session => session.withTransaction(async () => {
+    const member = await db.collection<Membership>("memberships").findOne({ tripId, userId: uid, status: "active" }, { session });
+    if (!member) throw new TripEditProblem(404, "NOT_FOUND", "Trip not found.");
+    if (member.role !== "organizer") throw new TripEditProblem(403, "FORBIDDEN", "Only the organizer can edit this trip.");
+
+    // Itinerary writes take the same lock before validating their activity dates.
+    const trip = await trips.findOneAndUpdate({ _id: tripId }, { $inc: { planningRevision: 1 } }, { session, returnDocument: "after" });
+    if (!trip) throw new TripEditProblem(404, "NOT_FOUND", "Trip not found.");
+    const changes = Object.fromEntries(entries.map(([key, field]) => [key, (field as string).trim()]));
+    const updated = { ...summarize(trip, member.role), ...changes };
+    const { name, destination, startDate, endDate, currency } = updated;
+    const validated = validateTrip({ name, destination, startDate, endDate, currency })!;
+    const fieldError = Object.values(validated.fields)[0];
+    if (fieldError) throw new TripEditProblem(422, "VALIDATION_FAILED", fieldError);
+
+    if ((startDate !== trip.startDate || endDate !== trip.endDate) && await db.collection("itineraryItems").findOne({
+      tripId, $or: [{ date: { $lt: startDate } }, { date: { $gt: endDate } }],
+    }, { session, projection: { _id: 1 } })) {
+      throw new TripEditProblem(409, "ACTIVITIES_OUTSIDE_TRIP", "The new dates would leave scheduled activities outside the trip. Move or remove those activities in the itinerary before saving.");
+    }
+    await trips.updateOne({ _id: tripId }, { $set: { ...changes, updatedAt: new Date() } }, { session });
+    return updated;
+  }, { writeConcern: { w: "majority" } }));
+}

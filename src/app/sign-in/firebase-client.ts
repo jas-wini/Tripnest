@@ -5,11 +5,13 @@ import {
   initializeAuth,
   inMemoryPersistence,
   signOut,
+  type Auth,
   type UserCredential,
 } from "firebase/auth";
 
-export function getClientAuth() {
-  const existing = getApps().find((app) => app.name === "tripnest-web");
+export function getClientAuth(method: "email" | "google" = "email") {
+  const name = method === "google" ? "tripnest-google" : "tripnest-web";
+  const existing = getApps().find((app) => app.name === name);
   if (existing) return getAuth(existing);
 
   const config = {
@@ -22,13 +24,13 @@ export function getClientAuth() {
     throw new Error("Firebase sign-in is not configured.");
   }
 
-  return initializeAuth(initializeApp(config, "tripnest-web"), {
+  return initializeAuth(initializeApp(config, name), {
     persistence: inMemoryPersistence,
     popupRedirectResolver: browserPopupRedirectResolver,
   });
 }
 
-export async function createSession({ user }: UserCredential) {
+export async function createSession({ user }: UserCredential, auth: Auth = getClientAuth()) {
   try {
     const response = await fetch("/api/session", {
       method: "POST",
@@ -37,6 +39,6 @@ export async function createSession({ user }: UserCredential) {
     });
     if (!response.ok) throw new Error("Could not start the session.");
   } finally {
-    await signOut(getClientAuth());
+    await signOut(auth);
   }
 }

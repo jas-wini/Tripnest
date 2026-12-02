@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { nextItineraryActivity } from "@/server/itinerary";
 import { upcomingTasks } from "@/server/tasks";
 import { getSessionUser } from "@/server/auth";
-import { getTripForMember } from "@/server/trips";
+import { editTrip, getTripForMember, TripEditProblem } from "@/server/trips";
 import { privateHeaders, tripProblem } from "@/server/trip-api";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ tripId: string }> }) {
@@ -16,5 +16,23 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tri
     return NextResponse.json({ data: { ...trip, nextActivity, upcomingTasks: tasks } }, { headers: privateHeaders });
   } catch {
     return tripProblem(503, "SERVICE_UNAVAILABLE", "This trip is temporarily unavailable.");
+  }
+}
+
+export async function PATCH(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
+  const origin = process.env.TRIPNEST_ORIGIN;
+  if (!origin) return tripProblem(503, "SERVICE_UNAVAILABLE", "Trip editing is temporarily unavailable.");
+  if (request.headers.get("Origin") !== origin) return tripProblem(403, "CSRF_FAILED", "Request origin is not allowed.");
+  try {
+    const user = await getSessionUser();
+    if (!user) return tripProblem(401, "AUTH_REQUIRED", "Sign in to edit this trip.");
+    if (request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
+      return tripProblem(400, "INVALID_REQUEST", "A JSON request is required.");
+    }
+    const data = await editTrip(user.uid, (await params).tripId, await request.json().catch(() => null));
+    return NextResponse.json({ data }, { headers: privateHeaders });
+  } catch (error) {
+    if (error instanceof TripEditProblem) return tripProblem(error.status, error.code, error.message);
+    return tripProblem(503, "SERVICE_UNAVAILABLE", "Trip changes could not be confirmed. Try again.");
   }
 }

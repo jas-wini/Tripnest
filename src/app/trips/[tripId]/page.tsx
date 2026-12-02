@@ -9,6 +9,7 @@ import { getActiveInvite, getTripForMember, tripMembers } from "@/server/trips";
 import { signInPath } from "../../sign-in/return-path";
 import { DestinationFrame, initials, TripHeader, tripDates } from "../trip-presentation";
 import styles from "../trip-presentation.module.css";
+import { EditTrip } from "./edit-trip";
 import { InviteCopy } from "./invite-copy";
 
 export const metadata: Metadata = { title: "Trip Overview | Tripnest", referrer: "strict-origin" };
@@ -43,7 +44,10 @@ export default async function TripOverview({ params }: { params: Promise<{ tripI
         <header className={styles.tripHero}>
           <div className={styles.titleRow}>
             <div className={styles.tripTitle}><h1>{trip.name}</h1><span className={styles.role}>{organizer ? "Organizer" : "Traveler"}</span></div>
-            {organizer && <a href="#invite-heading" className={styles.action}>Invite people</a>}
+            {organizer && <div className={styles.editActions}>
+              <EditTrip trip={trip} />
+              <a href="#invite-heading" className={styles.action}>Invite people</a>
+            </div>}
           </div>
           <ul className={styles.metadata}><li>{trip.destination}</li><li>{dates}</li><li>{trip.currency}</li></ul>
           <nav className={styles.sections} aria-label="Trip sections">

@@ -7,6 +7,7 @@ import {
   sendSignInLinkToEmail,
   signInWithEmailLink,
   signInWithPopup,
+  signOut,
 } from "firebase/auth";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { inviteContinuationPath, inviteTokenPattern } from "@/lib/trip-invite";
@@ -74,7 +75,7 @@ export function SignInForm() {
   const [remaining, setRemaining] = useState(0);
   const [retryAt, setRetryAt] = useState(0);
   const [emailLink, setEmailLink] = useState("");
-  const [busy, setBusy] = useState<"google" | "email" | null>(null);
+  const [busy, setBusy] = useState<"google-popup" | "google" | "email" | null>(null);
   const [error, setError] = useState("");
   const [invalidEmail, setInvalidEmail] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -114,19 +115,50 @@ export function SignInForm() {
     return () => window.clearInterval(timer);
   }, [retryAt]);
 
+  const googleAttempt = useRef<{ cancelled: boolean } | null>(null);
+  const emailField = useRef<HTMLInputElement>(null);
+
+  useEffect(() => () => {
+    if (googleAttempt.current) googleAttempt.current.cancelled = true;
+  }, []);
+
+  function switchToEmail() {
+    const attempt = googleAttempt.current;
+    if (!attempt) return;
+    attempt.cancelled = true;
+    googleAttempt.current = null;
+    setBusy(null);
+    emailField.current?.focus();
+  }
+
   async function handleGoogle() {
+    if (busy !== null) return;
+    const attempt = { cancelled: false };
+    googleAttempt.current = attempt;
     setError("");
     setInvalidEmail(false);
-    setBusy("google");
+    setBusy("google-popup");
     try {
       const provider = new GoogleAuthProvider();
       if (afterSignIn(window.location.search).toLowerCase().startsWith("/continue-invite/")) {
         provider.setCustomParameters({ prompt: "select_account" });
       }
-      await createSession(await signInWithPopup(getClientAuth(), provider));
+      // A cancelled popup can still resolve. Keep its Firebase state separate
+      // from email sign-in and only exchange a credential from the active attempt.
+      const auth = getClientAuth("google");
+      const credential = await signInWithPopup(auth, provider);
+      if (attempt.cancelled) {
+        if (!googleAttempt.current && auth.currentUser === credential.user) await signOut(auth);
+        return;
+      }
+      googleAttempt.current = null;
+      setBusy("google");
+      await createSession(credential, auth);
       rememberedEmail("");
       window.location.replace(afterSignIn(window.location.search));
     } catch (failure) {
+      if (attempt.cancelled) return;
+      googleAttempt.current = null;
       const code = firebaseCode(failure);
       setError(
         code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request"
@@ -194,6 +226,7 @@ export function SignInForm() {
 
   async function handleEmail(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy !== null) return;
     const address = email.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
       setInvalidEmail(true);
@@ -275,14 +308,18 @@ export function SignInForm() {
         <>
           <button className={styles.google} type="button" disabled={busy !== null} onClick={handleGoogle}>
             <GoogleMark />
-            {busy === "google" ? "Signing in…" : "Continue with Google"}
+            {(busy === "google" || busy === "google-popup") ? "Signing in…" : "Continue with Google"}
           </button>
+          {busy === "google-popup" && <button className={styles.textButton} type="button" onClick={switchToEmail}>
+            Cancel Google sign-in and use email
+          </button>}
           <div className={styles.divider}>or with email</div>
         </>
       )}
       <form className={styles.form} onSubmit={handleEmail} method="post" noValidate>
         <label htmlFor="sign-in-email">Email address</label>
         <input
+          ref={emailField}
           id="sign-in-email"
           type="email"
           name="email"
