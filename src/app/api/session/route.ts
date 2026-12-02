@@ -48,13 +48,16 @@ export async function POST(request: Request) {
     return problem(400, "INVALID_REQUEST", "A Firebase ID token is required.");
   }
 
+  let stage = "initialize";
   try {
     const auth = getServerAuth();
+    stage = "verify-token";
     const user = await auth.verifyIdToken(body.idToken, true);
     if (Date.now() / 1000 - user.auth_time > 5 * 60) {
       return problem(401, "AUTH_REQUIRED", "Sign in again to start a session.");
     }
 
+    stage = "create-cookie";
     const session = await auth.createSessionCookie(body.idToken, {
       expiresIn: sessionDuration * 1000,
     });
@@ -65,6 +68,9 @@ export async function POST(request: Request) {
     if (isInvalidCredential(error)) {
       return problem(401, "AUTH_REQUIRED", "Sign in again to start a session.");
     }
+    const code = error && typeof error === "object" && "code" in error && typeof error.code === "string" &&
+      /^(?:auth\/[a-z-]+|[A-Z][A-Z0-9_]+)$/.test(error.code) ? error.code : "unknown";
+    console.error("Firebase session setup failed", { stage, code });
     return problem(503, "SERVICE_UNAVAILABLE", "Sign-in is temporarily unavailable.");
   }
 }
