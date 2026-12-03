@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { getSessionUser } from "@/server/auth";
+import { getTripApiUser } from "@/server/auth";
 import { listExpenseHistory } from "@/server/expense-history";
 import { expenseError } from "@/server/expenses-api";
 import { privateHeaders, tripProblem } from "@/server/trip-api";
 
 export async function GET(request: Request) {
   try {
-    const user = await getSessionUser();
+    const user = await getTripApiUser(request);
     if (!user) return tripProblem(401, "AUTH_REQUIRED", "Sign in to view your expense history.");
     const query = new URL(request.url).searchParams;
     const rawLimit = query.get("limit") ?? "20";

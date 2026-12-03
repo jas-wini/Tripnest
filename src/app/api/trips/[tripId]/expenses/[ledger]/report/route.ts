@@ -1,4 +1,4 @@
-import { getSessionUser } from "@/server/auth";
+import { getTripApiUser } from "@/server/auth";
 import { renderExpenseReport } from "@/server/expense-report";
 import { readExpenseReport } from "@/server/expenses";
 import { expenseError } from "@/server/expenses-api";
@@ -8,9 +8,9 @@ export const runtime = "nodejs";
 
 type Context = { params: Promise<{ tripId: string; ledger: string }> };
 
-export async function GET(_request: Request, { params }: Context) {
+export async function GET(request: Request, { params }: Context) {
   try {
-    const user = await getSessionUser();
+    const user = await getTripApiUser(request);
     if (!user) return tripProblem(401, "AUTH_REQUIRED", "Sign in to download an expense report.");
     const { tripId, ledger } = await params;
     if (ledger !== "personal" && ledger !== "group") return tripProblem(404, "NOT_FOUND", "Expense ledger not found.");

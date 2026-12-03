@@ -55,8 +55,11 @@ export default function MyTrips() {
 
   const [first, ...remaining] = items;
   return <Screen account={user?.displayName}>
-    <View style={[styles.badge, { backgroundColor: palette.header }]}>
-      <Text style={[styles.badgeText, { color: "white" }]}>My Trips</Text>
+    <View style={[styles.row, { flexWrap: "wrap" }]}>
+      <View style={[styles.badge, { backgroundColor: palette.header }]}>
+        <Text style={[styles.badgeText, { color: "white" }]}>My Trips</Text>
+      </View>
+      <Button label="Expense history" plain onPress={() => router.push("/expense-history")} />
     </View>
     <View style={{ gap: 6 }}>
       <Text accessibilityRole="header" style={styles.title}>My Trips</Text>

@@ -17,7 +17,7 @@ export function apiOrigin() {
   return origin.replace(/\/$/, "");
 }
 
-export async function tripApi<T>(user: User | null, path: string, init?: RequestInit): Promise<T> {
+export async function tripApiResponse(user: User | null, path: string, init?: RequestInit) {
   const endpoint = apiOrigin() + path;
   const headers = new Headers(init?.headers);
   if (user) headers.set("Authorization", `Bearer ${await user.getIdToken()}`);
@@ -27,8 +27,16 @@ export async function tripApi<T>(user: User | null, path: string, init?: Request
     headers.set("Authorization", `Bearer ${await user.getIdToken(true)}`);
     response = await fetch(endpoint, options);
   }
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null);
+    throw new Error(Object.values(payload?.error?.fields ?? {}).join(" ") || payload?.error?.message || "Tripnest is temporarily unavailable.");
+  }
+  return response;
+}
+
+export async function tripApi<T>(user: User | null, path: string, init?: RequestInit): Promise<T> {
+  const response = await tripApiResponse(user, path, init);
   if (response.status === 204) return undefined as T;
-  const payload = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(Object.values(payload?.error?.fields ?? {}).join(" ") || payload?.error?.message || "Tripnest is temporarily unavailable.");
+  const payload = await response.json();
   return payload.data as T;
 }

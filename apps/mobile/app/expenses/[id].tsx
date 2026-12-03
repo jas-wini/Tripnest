@@ -5,6 +5,7 @@ import { expenseCategories, type Expense, type ExpenseCategory, type ExpenseLedg
 import { minorAmount } from "../../../../src/lib/money";
 import { tripApi } from "../../src/api";
 import { categories, ExpenseEditor, type LedgerTrip } from "../../src/expense-editor";
+import { ExpenseReportButton } from "../../src/expense-report";
 import { useSession } from "../../src/session";
 import { Button, ErrorText, Icon, Screen, styles, tripDateRange } from "../../src/ui";
 
@@ -123,7 +124,8 @@ export default function Expenses() {
   const summary = page?.summary;
   return <Screen warm account={user?.displayName} back={() => {
     if (router.canGoBack()) router.back();
-    else router.replace({ pathname: "/trip/[id]", params: { id } });
+    else if (trip?.active) router.replace({ pathname: "/trip/[id]", params: { id } });
+    else router.replace("/expense-history");
   }}>
     {trip && <View>
       <Text style={styles.heading}>{trip.name}</Text>
@@ -138,6 +140,7 @@ export default function Expenses() {
       <Text style={[styles.small, { flex: 1 }]}>{group ? "Active trip members can see these payments." : "Only you can see your personal expenses."}</Text>
     </View>
     {trip?.active && <Button label="Add expense" icon="add" onPress={() => setEditor({})} />}
+    {trip && user && <ExpenseReportButton key={`${trip.id}-${kind}`} tripId={trip.id} user={user} kind={kind} />}
     {trip && !trip.active && <Text style={styles.small}>This personal ledger is read-only.</Text>}
     {summary && <View style={styles.card}>
       <Text style={styles.label}>{group ? "Group total spent" : "Total personal expenses"}</Text>

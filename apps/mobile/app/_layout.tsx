@@ -2,6 +2,7 @@ import { DMSans_400Regular } from "@expo-google-fonts/dm-sans";
 import { NunitoSans_800ExtraBold } from "@expo-google-fonts/nunito-sans";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
+import { ReportShareProvider } from "../src/expense-report";
 import { SessionProvider, useSession } from "../src/session";
 import { Loading } from "../src/ui";
 
@@ -19,11 +20,12 @@ function Routes() {
       <Stack.Screen name="ideas/[id]" />
       <Stack.Screen name="tasks/[id]" />
       <Stack.Screen name="expenses/[id]" />
+      <Stack.Screen name="expense-history" />
     </Stack.Protected>
     <Stack.Screen name="join/[token]" />
   </Stack>;
 }
 
 export default function Layout() {
-  return <SessionProvider><Routes /></SessionProvider>;
+  return <SessionProvider><ReportShareProvider><Routes /></ReportShareProvider></SessionProvider>;
 }
