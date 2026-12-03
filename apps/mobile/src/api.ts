@@ -17,13 +17,13 @@ export function apiOrigin() {
   return origin.replace(/\/$/, "");
 }
 
-export async function tripApi<T>(user: User, path: string, init?: RequestInit): Promise<T> {
+export async function tripApi<T>(user: User | null, path: string, init?: RequestInit): Promise<T> {
   const endpoint = apiOrigin() + path;
   const headers = new Headers(init?.headers);
-  headers.set("Authorization", `Bearer ${await user.getIdToken()}`);
+  if (user) headers.set("Authorization", `Bearer ${await user.getIdToken()}`);
   const options = { ...init, headers, credentials: "omit" as const };
   let response = await fetch(endpoint, options);
-  if (response.status === 401) {
+  if (user && response.status === 401) {
     headers.set("Authorization", `Bearer ${await user.getIdToken(true)}`);
     response = await fetch(endpoint, options);
   }

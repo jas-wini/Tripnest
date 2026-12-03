@@ -13,12 +13,12 @@ const builtInImages: Record<string, number> = {
 };
 const fallback = require("../assets/travel.webp");
 
-export function TripCover({ trip, style }: { trip: Trip; style?: StyleProp<ImageStyle> }) {
+export function TripCover({ trip, style }: { trip: Pick<Trip, "destination" | "cover"> & { id?: string }; style?: StyleProp<ImageStyle> }) {
   const { user } = useSession();
   const [remote, setRemote] = useState<{ uri: string; headers: Record<string, string> }>();
   useEffect(() => {
     setRemote(undefined);
-    if (!user || trip.cover !== "upload") return;
+    if (!user || !trip.id || trip.cover !== "upload") return;
     let live = true;
     void user.getIdToken().then(token => {
       if (live) setRemote({ uri: apiOrigin() + tripCoverSource(trip), headers: { Authorization: `Bearer ${token}` } });

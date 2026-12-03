@@ -15,4 +15,12 @@ Only public Firebase client configuration belongs in the mobile app. Firebase Ad
 
 Google sign-in → My Trips → Create Trip → Trip Overview. My Trips refreshes when reopened. The create form persists an idempotency key for safe retries. Trip Overview reads the same next activity and upcoming tasks as web. The screens use the mobile Stitch references for Sign In, My Trips, Plan a New Trip, and Trip Overview.
 
-Organizers can edit trip details, choose an automatic or built-in cover, and confirm archive or deletion from Trip Overview. The server enforces the same constraints as the web app. Mobile cover uploads, email-link sign-in, invite app links, and the remaining trip modules are pending.
+Organizers can edit trip details, choose an automatic or built-in cover, and confirm archive or deletion from Trip Overview. The server enforces the same constraints as the web app. Mobile cover uploads, email-link sign-in, and the remaining trip modules are pending.
+
+## Android invite links
+
+Organizers can share the active invite from Trip Overview using the Android share sheet. The share sheet uses the exact invite URL returned by the API for the current deployment. The Android invite screen supports Google sign-in in place, explicit joining, and direct Overview access for existing members.
+
+For a distributed Android build, set `TRIPNEST_ANDROID_APP_LINK_HOST` to the public hostname in the deployment’s invite URLs, such as `tripnest-a.vercel.app`. This build handles only HTTPS `/join/` URLs on that host. Leave the variable empty for builds without a public association. Set `TRIPNEST_ANDROID_APP_LINK_SHA256` on the web deployment to the SHA-256 fingerprint of the Android certificate that signs the distributed build. Use a comma-separated value only when the site should verify more than one signed build. Redeploy the web app, regenerate the Android native project with Expo Prebuild, and rebuild the APK. The verification file is served at `/.well-known/assetlinks.json`. The existing web invite opens when Android has no verified app association. Local development can test route handling with `tripnest://join/<token>`.
+
+[Expo Android App Links](https://docs.expo.dev/linking/android-app-links/)

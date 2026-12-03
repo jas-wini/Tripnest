@@ -1,16 +1,16 @@
 import { NextResponse } from "next/server";
 import { inviteTokenPattern } from "@/lib/trip-invite";
-import { getSessionUser } from "@/server/auth";
+import { getTripApiUser, nativeIdToken } from "@/server/auth";
 import { privateHeaders, tripProblem } from "@/server/trip-api";
 import { InviteRateLimit, redeemInvite } from "@/server/trips";
 
 export async function POST(request: Request) {
   const origin = process.env.TRIPNEST_ORIGIN;
   if (!origin) return tripProblem(503, "SERVICE_UNAVAILABLE", "Joining trips is temporarily unavailable.");
-  if (request.headers.get("Origin") !== origin) return tripProblem(403, "CSRF_FAILED", "Request origin is not allowed.");
+  if (request.headers.get("Origin") !== origin && !nativeIdToken(request)) return tripProblem(403, "CSRF_FAILED", "Request origin is not allowed.");
 
   try {
-    const user = await getSessionUser();
+    const user = await getTripApiUser(request);
     if (!user) return tripProblem(401, "AUTH_REQUIRED", "Sign in to join this trip.");
     if (request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
       return tripProblem(400, "INVALID_REQUEST", "A JSON request is required.");

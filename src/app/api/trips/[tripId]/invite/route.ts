@@ -1,11 +1,11 @@
 import { changeInvite, inviteResponse } from "@/server/invite-api";
-import { getSessionUser } from "@/server/auth";
+import { getTripApiUser } from "@/server/auth";
 import { tripProblem } from "@/server/trip-api";
 import { getActiveInvite } from "@/server/trips";
 
-export async function GET(_request: Request, { params }: { params: Promise<{ tripId: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
   try {
-    const user = await getSessionUser();
+    const user = await getTripApiUser(request);
     if (!user) return tripProblem(401, "AUTH_REQUIRED", "Sign in to view the invite.");
     const { tripId } = await params;
     const result = await getActiveInvite(user.uid, tripId);

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import { tripApi, type TripOverview } from "../../src/api";
 import { TripCover } from "../../src/cover";
+import { InviteShare } from "../../src/invite-share";
 import { TripSettings } from "../../src/trip-settings";
 import { useSession } from "../../src/session";
 import { Button, ErrorText, Icon, Screen, palette, styles, tripDateRange } from "../../src/ui";
@@ -66,6 +67,7 @@ export default function Overview() {
           </View>
         )}
       </View>
+      {trip.role === "organizer" && user && <InviteShare trip={trip} user={user} />}
       {trip.role === "organizer" && user && <TripSettings trip={trip} user={user} key={trip.id}
         onSaved={updated => setTrip(current => current && { ...current, ...updated, cover: updated.cover })}
         onClosed={() => router.dismissTo("/my-trips")} />}
