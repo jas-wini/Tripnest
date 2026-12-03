@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
+import { tripDestinations } from "@/lib/trip-destinations";
 import { maxPendingTripKeys, normalizeTripInput, tripSubmissionKeyPattern } from "@/lib/trip-input";
 import { newTripPath, signInPath } from "../../sign-in/return-path";
 import { encodeTripCover, TripCoverPicker, type CoverChoice } from "../trip-cover-picker";
@@ -25,19 +26,6 @@ function otherPendingKeys(currentKey: string) {
   return pending;
 }
 
-const destinations = [
-  ["Goa, India", "INR"],
-  ["North Goa, India", "INR"],
-  ["South Goa, India", "INR"],
-  ["Kochi, India", "INR"],
-  ["Mumbai, India", "INR"],
-  ["Singapore", "SGD"],
-  ["Dubai, UAE", "AED"],
-  ["Lisbon, Portugal", "EUR"],
-  ["London, United Kingdom", "GBP"],
-  ["New York, United States", "USD"],
-];
-
 export function TripForm({ currencies }: { currencies: string[] }) {
   const router = useRouter();
   const submissionKeys = useRef(new Map<string, string>());
@@ -51,7 +39,7 @@ export function TripForm({ currencies }: { currencies: string[] }) {
   const [busy, setBusy] = useState(false);
   const query = destination.trim().toLowerCase();
   const suggestions = showSuggestions && query
-    ? destinations.filter(([name]) => name.toLowerCase().includes(query)).slice(0, 5)
+    ? tripDestinations.filter(([name]) => name.toLowerCase().includes(query)).slice(0, 5)
     : [];
 
   async function submit(event: FormEvent<HTMLFormElement>) {

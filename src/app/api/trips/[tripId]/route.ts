@@ -1,14 +1,14 @@
 import { NextResponse } from "next/server";
 import { nextItineraryActivity } from "@/server/itinerary";
 import { upcomingTasks } from "@/server/tasks";
-import { getSessionUser } from "@/server/auth";
+import { getTripApiUser, nativeIdToken } from "@/server/auth";
 import { closeTrip, editTrip, getTripForMember, TripEditProblem } from "@/server/trips";
 import { InvalidTripCover } from "@/server/trip-cover";
 import { privateHeaders, tripProblem } from "@/server/trip-api";
 
-export async function GET(_request: Request, { params }: { params: Promise<{ tripId: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
   try {
-    const user = await getSessionUser();
+    const user = await getTripApiUser(request);
     if (!user) return tripProblem(401, "AUTH_REQUIRED", "Sign in to open this trip.");
     const { tripId } = await params;
     const trip = await getTripForMember(user.uid, tripId);
@@ -23,9 +23,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tri
 export async function PATCH(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
   const origin = process.env.TRIPNEST_ORIGIN;
   if (!origin) return tripProblem(503, "SERVICE_UNAVAILABLE", "Trip editing is temporarily unavailable.");
-  if (request.headers.get("Origin") !== origin) return tripProblem(403, "CSRF_FAILED", "Request origin is not allowed.");
+  if (request.headers.get("Origin") !== origin && !nativeIdToken(request)) return tripProblem(403, "CSRF_FAILED", "Request origin is not allowed.");
   try {
-    const user = await getSessionUser();
+    const user = await getTripApiUser(request);
     if (!user) return tripProblem(401, "AUTH_REQUIRED", "Sign in to edit this trip.");
     if (request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
       return tripProblem(400, "INVALID_REQUEST", "A JSON request is required.");
@@ -42,9 +42,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ tr
 export async function POST(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
   const origin = process.env.TRIPNEST_ORIGIN;
   if (!origin) return tripProblem(503, "SERVICE_UNAVAILABLE", "Trip settings are temporarily unavailable.");
-  if (request.headers.get("Origin") !== origin) return tripProblem(403, "CSRF_FAILED", "Request origin is not allowed.");
+  if (request.headers.get("Origin") !== origin && !nativeIdToken(request)) return tripProblem(403, "CSRF_FAILED", "Request origin is not allowed.");
   try {
-    const user = await getSessionUser();
+    const user = await getTripApiUser(request);
     if (!user) return tripProblem(401, "AUTH_REQUIRED", "Sign in to close this trip.");
     if (request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
       return tripProblem(400, "INVALID_REQUEST", "A JSON request is required.");

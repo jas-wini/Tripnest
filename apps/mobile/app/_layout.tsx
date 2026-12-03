@@ -1,0 +1,24 @@
+import { DMSans_400Regular } from "@expo-google-fonts/dm-sans";
+import { NunitoSans_800ExtraBold } from "@expo-google-fonts/nunito-sans";
+import { useFonts } from "expo-font";
+import { Stack } from "expo-router";
+import { SessionProvider, useSession } from "../src/session";
+import { Loading } from "../src/ui";
+
+function Routes() {
+  const { user, loading } = useSession();
+  const [fontsLoaded, fontError] = useFonts({ DMSans: DMSans_400Regular, NunitoBold: NunitoSans_800ExtraBold });
+  if (loading || (!fontsLoaded && !fontError)) return <Loading />;
+  return <Stack screenOptions={{ headerShown: false }}>
+    <Stack.Protected guard={!user}><Stack.Screen name="index" /></Stack.Protected>
+    <Stack.Protected guard={Boolean(user)}>
+      <Stack.Screen name="my-trips" />
+      <Stack.Screen name="new-trip" />
+      <Stack.Screen name="trip/[id]" />
+    </Stack.Protected>
+  </Stack>;
+}
+
+export default function Layout() {
+  return <SessionProvider><Routes /></SessionProvider>;
+}

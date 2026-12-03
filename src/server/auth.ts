@@ -60,3 +60,21 @@ export async function getSessionUser() {
     throw error;
   }
 }
+
+export function nativeIdToken(request: Request) {
+  if (request.headers.has("origin") || request.headers.has("cookie")) return null;
+  return /^Bearer ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/.exec(request.headers.get("authorization") ?? "")?.[1] ?? null;
+}
+
+export async function getTripApiUser(request: Request) {
+  const token = nativeIdToken(request);
+  if (!token) return getSessionUser();
+
+  const auth = getServerAuth();
+  try {
+    return await auth.verifyIdToken(token, true);
+  } catch (error) {
+    if (isInvalidCredential(error)) return null;
+    throw error;
+  }
+}

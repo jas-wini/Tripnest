@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "Tripnest",
+    "slug": "tripnest",
+    "scheme": "tripnest",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "platforms": ["android"],
+    "android": { "package": "com.tripnest.app" },
+    "plugins": ["expo-router", "@react-native-google-signin/google-signin"]
+  }
+}

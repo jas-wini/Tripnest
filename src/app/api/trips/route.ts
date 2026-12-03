@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { maxPendingTripKeys, tripSubmissionKeyPattern } from "@/lib/trip-input";
-import { getSessionUser } from "@/server/auth";
+import { getTripApiUser, nativeIdToken } from "@/server/auth";
 import { createTrip, listTrips, tripCursor, TripSubmissionConflict, validateTrip } from "@/server/trips";
 import { InvalidTripCover, prepareTripCover } from "@/server/trip-cover";
 
@@ -13,7 +13,7 @@ function problem(status: number, code: string, message: string, fields?: Record<
 
 export async function GET(request: Request) {
   try {
-    const user = await getSessionUser();
+    const user = await getTripApiUser(request);
     if (!user) return problem(401, "AUTH_REQUIRED", "Sign in to view your trips.");
     const params = new URL(request.url).searchParams;
     const rawLimit = params.get("limit") ?? "20";
@@ -31,11 +31,11 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   if (!process.env.TRIPNEST_ORIGIN) return problem(503, "SERVICE_UNAVAILABLE", "Trip creation is unavailable.");
-  if (request.headers.get("origin") !== process.env.TRIPNEST_ORIGIN) {
+  if (request.headers.get("origin") !== process.env.TRIPNEST_ORIGIN && !nativeIdToken(request)) {
     return problem(403, "CSRF_FAILED", "Request origin is not allowed.");
   }
   try {
-    const user = await getSessionUser();
+    const user = await getTripApiUser(request);
     if (!user) return problem(401, "AUTH_REQUIRED", "Sign in to create a trip.");
     if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
       return problem(400, "INVALID_REQUEST", "A JSON request is required.");

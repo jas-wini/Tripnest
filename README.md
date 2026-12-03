@@ -2,6 +2,8 @@
 
 Tripnest is a group trip planner. The [architecture](docs/architecture.md) describes the first release and the [PRD](docs/prd.md) defines the product scope.
 
+The Android development app lives in [apps/mobile](apps/mobile/README.md) and uses this app’s API and Firebase project.
+
 ## Local development
 
 Use Node.js 22 or later as required by the Firebase Admin SDK. The MongoDB driver requires Node.js 20.19 or later.

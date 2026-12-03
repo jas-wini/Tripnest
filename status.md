@@ -1,16 +1,30 @@
 # Tripnest project status
 
-Last updated 2026-12-02.
+Last updated 2026-12-03.
 
 ## Where work stands
 
 - Development branch `dev` tracks `origin/dev` in the private [jas-wini/Tripnest repository](https://github.com/jas-wini/Tripnest). The responsive My Trips dashboard milestone is `b62b4b3`.
-- The current milestone is organizer-selected trip covers. Trip archiving and deletion is in `3112be4`. Trip Photos is in `b952573`. Retry-safe invite email delivery is in `1ca287e`. Versioned invite link management is in `9dbd252`. Leave Trip is in `ea104d0`. Personal Expense History is in `2e4e0e4`. Downloadable expense reports are in `7d927fb`. The Personal and Group ledgers are in `df9e116`. The shared Tasks checklist and My Tasks are in `7b60dfd`. Ideas and voting are in `67bd29c`. Itinerary was pushed in `98f4d66`. Trip Overview and invitations were pushed in `e8bc79f`.
+- The current milestone is the Android app foundation and trip settings. The web trip covers milestone is in `d945173`. Trip archiving and deletion is in `3112be4`. Trip Photos is in `b952573`. Retry-safe invite email delivery is in `1ca287e`. Versioned invite link management is in `9dbd252`. Leave Trip is in `ea104d0`. Personal Expense History is in `2e4e0e4`. Downloadable expense reports are in `7d927fb`. The Personal and Group ledgers are in `df9e116`. The shared Tasks checklist and My Tasks are in `7b60dfd`. Ideas and voting are in `67bd29c`. Itinerary was pushed in `98f4d66`. Trip Overview and invitations were pushed in `e8bc79f`.
 - Tripnest runs as a Next.js App Router application with TypeScript and the Node.js runtime.
 
 Trip settings verification passed TypeScript, the production build, and synthetic Atlas checks for organizer permissions, delete eligibility, retry safety, invite revocation, and retained personal expense history and report data. Photo cleanup verification passed the production build and synthetic Atlas checks for cleanup jobs, retry safety, archive preserving photos, and rollback when a cleanup job cannot be written. The browser flow still needs a manual check.
 
 Trip covers passed the production build and synthetic Atlas checks for automatic and built-in selection, create retries, edit permissions, private reads, and upload replacement and deletion. Focused component checks verified unsupported and oversized cover files block Create and Save until the user selects a valid cover or explicitly keeps the previous one. After a signed-in browser found that the create route rejected covers, the route now validates cover and trip details separately. Route and Atlas fixture checks passed for automatic, built-in, and uploaded covers on create, and for uploading and reading a cover on an existing trip. A browser retest of create and a browser walkthrough of edit are pending.
+
+## Android foundation
+
+- The Android-first, online-first Expo app lives in `apps/mobile`. It uses the native Stitch references for Sign In, My Trips, Plan a New Trip, and Trip Overview. The Android package is `com.tripnest.app`.
+- The trip list, create, overview, settings, and cover API routes accept verified Firebase ID tokens. Browser cookies and same-origin checks continue to work. Firebase and Atlas fixture checks passed for native trip creation and retry, overview, and web cookie and origin behavior. Synthetic records were removed.
+- The Android build uses the same Firebase project and server data. The local mobile setup uses only `EXPO_PUBLIC_API_ORIGIN`, `EXPO_PUBLIC_FIREBASE_*`, and `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` in `apps/mobile/.env.local`. Tripnest Android is registered in the shared Firebase project. The dedicated local signing SHA-1 is registered and the matching public Web OAuth client ID is configured locally. The signing key is kept in the ignored mobile `.signing/` directory.
+- Web and mobile TypeScript checks, the Android Metro export, and the ARM64 debug APK build passed. The APK installed on the Pixel emulator and displayed the sign-in screen. The rebuilt APK’s signer matches the registered SHA-1. The signed-in emulator successfully fetched My Trips, Trip Overview, and a protected cover. The mobile-create-to-web-visibility walkthrough is pending. Organizer settings support editing the name, destination, dates, and automatic or built-in cover, plus confirmed archive or deletion. TypeScript and the Android bundle passed. Local HTTP and Atlas fixtures verified native settings access, invalid-token and origin rejection, and idempotent archive and deletion. A native settings save walkthrough, cover uploads, email-link authentication, invite app links, and the remaining features are pending.
+
+- Mobile headers put Back on the left wherever a previous screen is available and reserve space for the full Tripnest wordmark. Android export and TypeScript passed, and the Create Trip header was verified on the Pixel emulator.
+- Aligned Sign In, My Trips, Create Trip, Trip Overview, and the Edit Trip sheet with the mobile Stitch screens. Android export and mobile and web TypeScript passed. The emulator displayed My Trips, Create Trip, Trip Overview, and the edit sheet. Sign-in layout and edit submission still need a device walkthrough.
+- Create Trip consumes Android system Back during submission and only navigates after success if the original form still has focus. Mobile TypeScript and focused navigation checks passed.
+- Create Trip renders destination suggestions from the shared list. Selection fills the destination and suggests a currency unless the user entered one manually. Focused component checks passed for preset replacement and free-text destinations.
+- Create Trip labels currency as required and shows an inline error for an empty or malformed code. Mobile TypeScript passed.
+- My Trips cancels refresh, pagination, and retry requests on blur and when a new request starts. Mobile TypeScript and focused component checks passed for late pagination and retry responses after refocus.
 
 ## Implemented
 
