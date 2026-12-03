@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSessionUser } from "@/server/auth";
+import { getSessionUser, getTripApiUser } from "@/server/auth";
 import { isExpenseCategory, listExpenses } from "@/server/expenses";
 import { changeExpense, expenseError } from "@/server/expenses-api";
 import { privateHeaders, tripProblem } from "@/server/trip-api";
@@ -8,7 +8,8 @@ type Context = { params: Promise<{ tripId: string; ledger: string }> };
 
 export async function GET(request: Request, { params }: Context) {
   try {
-    const user = await getSessionUser();
+    const { tripId, ledger } = await params;
+    const user = ledger === "personal" ? await getTripApiUser(request) : await getSessionUser();
     if (!user) return tripProblem(401, "AUTH_REQUIRED", "Sign in to view expenses.");
     const query = new URL(request.url).searchParams;
     const rawLimit = query.get("limit") ?? "20";
@@ -17,13 +18,14 @@ export async function GET(request: Request, { params }: Context) {
     if (!/^\d+$/.test(rawLimit) || limit < 1 || limit > 100 || (category !== undefined && !isExpenseCategory(category))) {
       return tripProblem(400, "INVALID_REQUEST", "Enter valid expense filters and pagination.");
     }
-    const { tripId, ledger } = await params;
     if (ledger !== "personal" && ledger !== "group") return tripProblem(404, "NOT_FOUND", "Expense ledger not found.");
-    const { items, nextCursor, summary } = await listExpenses(user.uid, tripId, {
+    const expenseId = ledger === "personal" ? query.get("expense") ?? undefined : undefined;
+    const { trip, items, nextCursor, summary, count } = await listExpenses(user.uid, tripId, {
       kind: ledger,
-      category, cursor: query.get("cursor") ?? undefined, limit,
+      category: expenseId ? undefined : category, cursor: expenseId ? undefined : query.get("cursor") ?? undefined, expenseId, limit,
     });
     return NextResponse.json({ data: {
+      ...(ledger === "personal" ? { trip, count } : {}),
       items, nextCursor, summary: {
         ...summary, byCategory: summary.byCategory.map(({ category, totalMinor }) => ({ category, totalMinor })),
       },

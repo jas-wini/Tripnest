@@ -2,7 +2,7 @@ import "server-only";
 import type { ExpenseLedgerKind } from "@/lib/expenses";
 import { NextResponse } from "next/server";
 import { tripSubmissionKeyPattern } from "@/lib/trip-input";
-import { getSessionUser } from "./auth";
+import { getSessionUser, getTripApiUser, nativeIdToken } from "./auth";
 import { ExpenseProblem, parseExpense, writeExpense } from "./expenses";
 import { privateHeaders, tripProblem } from "./trip-api";
 
@@ -15,10 +15,10 @@ export function expenseError(error: unknown) {
 export async function changeExpense(request: Request, tripId: string, kind: ExpenseLedgerKind, id?: string) {
   const origin = process.env.TRIPNEST_ORIGIN;
   if (!origin) return tripProblem(503, "SERVICE_UNAVAILABLE", "Expenses are temporarily unavailable.");
-  if (request.headers.get("Origin") !== origin) return tripProblem(403, "CSRF_FAILED", "Request origin is not allowed.");
+  if (request.headers.get("Origin") !== origin && !(kind === "personal" && nativeIdToken(request))) return tripProblem(403, "CSRF_FAILED", "Request origin is not allowed.");
 
   try {
-    const user = await getSessionUser();
+    const user = kind === "personal" ? await getTripApiUser(request) : await getSessionUser();
     if (!user) return tripProblem(401, "AUTH_REQUIRED", "Sign in to change expenses.");
     if (request.method === "DELETE" && id) {
       await writeExpense(user.uid, tripId, { kind: "delete", id }, kind);

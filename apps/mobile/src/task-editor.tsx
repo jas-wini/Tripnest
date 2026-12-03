@@ -1,66 +1,16 @@
 import type { User } from "firebase/auth";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Modal, ScrollView, Text, TextInput, View } from "react-native";
 import type { ItineraryItem } from "../../../src/lib/itinerary";
 import type { Task } from "../../../src/lib/tasks";
 import { isCalendarDate } from "../../../src/lib/trip-calendar";
 import { tripApi, type Trip } from "./api";
+import { OptionPicker, type Options } from "./option-picker";
 import { pendingSubmissionKey } from "./submission-key";
 import { Button, ErrorText, editorSheet, styles } from "./ui";
 
-type Option = { id: string; label: string };
-type Options = { items: Option[]; nextCursor: string | null };
 type RosterMember = { userId: string; displayName?: string };
 export type TaskEdit = { kind: "create" } | { kind: "edit" | "complete"; task: Task };
-
-function Picker({ label, empty, value, initial, onChange, load, disabled }: {
-  label: string; empty: string; value: string; initial?: Option; onChange: (id: string) => void;
-  load: (signal: AbortSignal, cursor?: string) => Promise<Options>; disabled: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const [options, setOptions] = useState<Options>();
-  const [error, setError] = useState("");
-  const request = useRef<AbortController | null>(null);
-  useEffect(() => () => request.current?.abort(), []);
-
-  async function fetchOptions(cursor?: string) {
-    if (request.current) return;
-    const controller = new AbortController();
-    request.current = controller;
-    setError("");
-    try {
-      const result = await load(controller.signal, cursor);
-      if (!controller.signal.aborted) setOptions(previous => ({
-        items: cursor ? [...(previous?.items ?? []), ...result.items] : result.items,
-        nextCursor: result.nextCursor,
-      }));
-    } catch (failure) {
-      if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : "Could not load choices.");
-    } finally {
-      request.current = null;
-    }
-  }
-
-  const selected = options?.items.find(option => option.id === value)
-    ?? (initial?.id === value ? initial : undefined);
-  return <View style={{ gap: 6 }}>
-    <Text style={styles.label}>{label}</Text>
-    <Button label={selected?.label ?? empty} secondary disabled={disabled} onPress={() => {
-      setOpen(!open);
-      if (!open && !options && !error) void fetchOptions();
-    }} />
-    {open && <View style={{ paddingLeft: 8, gap: 6 }}>
-      <Button label={empty} secondary disabled={disabled} onPress={() => { onChange(""); setOpen(false); }} />
-      {options?.items.map(option => <Button key={option.id} label={option.label} secondary selected={option.id === value}
-        disabled={disabled} onPress={() => { onChange(option.id); setOpen(false); }} />)}
-      {options?.nextCursor && <Button label="More choices" secondary disabled={disabled}
-        onPress={() => void fetchOptions(options.nextCursor ?? undefined)} />}
-      {error && <><ErrorText>{error}</ErrorText><Button label="Retry choices" secondary disabled={disabled}
-        onPress={() => void fetchOptions(options?.nextCursor ?? undefined)} /></>}
-      {!options && !error && <Text style={styles.small}>Loading choices…</Text>}
-    </View>}
-  </View>;
-}
 
 export function TaskEditor({ trip, user, edit, onCancel, onSaved }: {
   trip: Trip; user: User; edit: TaskEdit; onCancel: () => void; onSaved: (task: Task) => void;
@@ -143,14 +93,14 @@ export function TaskEditor({ trip, user, edit, onCancel, onSaved }: {
           <Text style={styles.label}>Task title</Text>
           <TextInput style={styles.input} accessibilityLabel="Task title" maxLength={120}
             editable={!busy} value={draft.title} onChangeText={title => setDraft(current => ({ ...current, title }))} />
-          <Picker label="Assignee" empty="Unassigned" value={draft.assigneeId} disabled={busy}
+          <OptionPicker label="Assignee" empty="Unassigned" value={draft.assigneeId} disabled={busy}
             initial={task?.assigneeId ? { id: task.assigneeId, label: task.assigneeName || "Current assignee" } : undefined}
             load={(signal, cursor) => loadOptions("members", signal, cursor)}
             onChange={assigneeId => setDraft(current => ({ ...current, assigneeId }))} />
           <Text style={styles.label}>Due date (optional)</Text>
           <TextInput style={styles.input} accessibilityLabel="Due date" placeholder="YYYY-MM-DD" maxLength={10}
             editable={!busy} value={draft.dueDate} onChangeText={dueDate => setDraft(current => ({ ...current, dueDate }))} />
-          <Picker label="Linked activity" empty="No linked activity" value={draft.itineraryItemId} disabled={busy}
+          <OptionPicker label="Linked activity" empty="No linked activity" value={draft.itineraryItemId} disabled={busy}
             initial={task?.itineraryItemId ? { id: task.itineraryItemId, label: task.activity?.title || "Current activity" } : undefined}
             load={(signal, cursor) => loadOptions("itinerary", signal, cursor)}
             onChange={itineraryItemId => setDraft(current => ({ ...current, itineraryItemId }))} />
