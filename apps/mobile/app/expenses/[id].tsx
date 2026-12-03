@@ -1,7 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { Alert, ScrollView, Text, View } from "react-native";
-import { expenseCategories, type Expense, type ExpenseCategory } from "../../../../src/lib/expenses";
+import { expenseCategories, type Expense, type ExpenseCategory, type ExpenseLedgerKind } from "../../../../src/lib/expenses";
 import { minorAmount } from "../../../../src/lib/money";
 import { tripApi } from "../../src/api";
 import { categories, ExpenseEditor, type LedgerTrip } from "../../src/expense-editor";
@@ -13,11 +13,13 @@ type Page = {
   summary: { currency: string; totalMinor: string; byCategory: { category: ExpenseCategory; totalMinor: string }[] };
 };
 
-export default function PersonalExpenses() {
+export default function Expenses() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { user } = useSession();
-  const path = `/api/trips/${encodeURIComponent(id ?? "")}/expenses/personal`;
+  const [kind, setKind] = useState<ExpenseLedgerKind>("personal");
+  const group = kind === "group";
+  const path = `/api/trips/${encodeURIComponent(id ?? "")}/expenses/${kind}`;
   const [category, setCategory] = useState<ExpenseCategory>();
   const [focused, setFocused] = useState<string>();
   const [attempt, setAttempt] = useState(0);
@@ -64,7 +66,20 @@ export default function PersonalExpenses() {
     };
   }, [load, attempt]));
 
+  function changeLedger(next: ExpenseLedgerKind) {
+    if (next === kind || deletePending.current || (next === "group" && !page?.trip.active)) return;
+    request.current?.abort();
+    setPage(undefined);
+    setFocused(undefined);
+    setCategory(undefined);
+    setError("");
+    setFeedback("");
+    setBusy(true);
+    setKind(next);
+  }
+
   function changeFilter(nextCategory?: ExpenseCategory) {
+    request.current?.abort();
     setFeedback("");
     setFocused(undefined);
     setCategory(nextCategory);
@@ -114,12 +129,18 @@ export default function PersonalExpenses() {
       <Text style={styles.heading}>{trip.name}</Text>
       <Text style={styles.small}>{trip.destination ? `${trip.destination} · ` : ""}{tripDateRange(trip.startDate, trip.endDate)}</Text>
     </View>}
-    <View style={styles.row}><Icon name="account-balance-wallet" /><Text accessibilityRole="header" style={styles.title}>Personal Expenses</Text></View>
-    <View style={[styles.card, styles.row]}><Icon name="lock-outline" /><Text style={[styles.small, { flex: 1 }]}>Only you can see your personal expenses.</Text></View>
+    <View style={styles.row}><Icon name="account-balance-wallet" /><Text accessibilityRole="header" style={styles.title}>{group ? "Group Expenses" : "Personal Expenses"}</Text></View>
+    {(trip?.active || group) && <View style={[styles.row, { flexWrap: "wrap" }]}>
+      <Button label="Personal" icon="account-balance-wallet" secondary selected={!group} disabled={!group || removing} onPress={() => changeLedger("personal")} />
+      {trip?.active && <Button label="Group" icon="groups" secondary selected={group} disabled={group || removing} onPress={() => changeLedger("group")} />}
+    </View>}
+    <View style={[styles.card, styles.row]}><Icon name={group ? "groups" : "lock-outline"} />
+      <Text style={[styles.small, { flex: 1 }]}>{group ? "Active trip members can see these payments." : "Only you can see your personal expenses."}</Text>
+    </View>
     {trip?.active && <Button label="Add expense" icon="add" onPress={() => setEditor({})} />}
     {trip && !trip.active && <Text style={styles.small}>This personal ledger is read-only.</Text>}
     {summary && <View style={styles.card}>
-      <Text style={styles.label}>Total personal expenses</Text>
+      <Text style={styles.label}>{group ? "Group total spent" : "Total personal expenses"}</Text>
       <Text style={styles.title}>{minorAmount(summary.totalMinor, summary.currency)}</Text>
       <Text style={styles.small}>{page.count} {page.count === 1 ? "expense" : "expenses"} recorded</Text>
       {summary.byCategory.length > 0 && <Text style={styles.label}>By category</Text>}
@@ -142,22 +163,26 @@ export default function PersonalExpenses() {
     {page && !page.items.length && !busy && <View style={styles.card}>
       <Text style={styles.body}>{focused ? "This expense is unavailable." : "No expenses in this view."}</Text>
     </View>}
-    {trip && page?.items.map(expense => <View key={expense.id} style={styles.card}>
-      <View style={[styles.row, { justifyContent: "space-between" }]}>
-        <Text style={[styles.heading, { flex: 1 }]}>{expense.description}</Text>
-        <Text style={styles.label}>{minorAmount(expense.amountMinor, trip.currency)}</Text>
-      </View>
-      <Text style={styles.small}>{tripDateRange(expense.paymentDate, expense.paymentDate)} · {expenseCategories[expense.category]}</Text>
-      {expense.activity && <Button label={expense.activity.title} icon="link" plain onPress={() => {
-        if (expense.activity) router.push({ pathname: "/itinerary/[id]", params: { id, day: expense.activity.date } });
-      }} />}
-      {trip.active && <View style={styles.row}>
-        <Button label="Edit" icon="edit" secondary disabled={removing} onPress={() => setEditor({ expense })} />
-        <Button label="Delete" plain disabled={removing} onPress={() => confirmRemove(expense)} />
-      </View>}
-    </View>)}
+    {trip && page?.items.map(expense => {
+      const canEdit = trip.active && (!group || trip.role === "organizer" || (!!user && expense.createdBy === user.uid));
+      return <View key={expense.id} style={styles.card}>
+        <View style={[styles.row, { justifyContent: "space-between" }]}>
+          <Text style={[styles.heading, { flex: 1 }]}>{expense.description}</Text>
+          <Text style={styles.label}>{minorAmount(expense.amountMinor, trip.currency)}</Text>
+        </View>
+        <Text style={styles.small}>{tripDateRange(expense.paymentDate, expense.paymentDate)} · {expenseCategories[expense.category]}</Text>
+        {group && <Text style={styles.small}>Paid by {expense.payerDisplayName || "Tripnest traveler"}{expense.payerId === user?.uid ? " (you)" : ""}</Text>}
+        {expense.activity && <Button label={expense.activity.title} icon="link" plain onPress={() => {
+          if (expense.activity) router.push({ pathname: "/itinerary/[id]", params: { id, day: expense.activity.date } });
+        }} />}
+        {canEdit && <View style={styles.row}>
+          <Button label="Edit" icon="edit" secondary disabled={removing} onPress={() => setEditor({ expense })} />
+          <Button label="Delete" plain disabled={removing} onPress={() => confirmRemove(expense)} />
+        </View>}
+      </View>;
+    })}
     {page?.nextCursor && <Button label="More expenses" secondary disabled={busy} onPress={() => void load(page.nextCursor ?? undefined)} />}
-    {editor && trip?.active && user && <ExpenseEditor trip={trip} user={user} expense={editor.expense}
+    {editor && trip?.active && user && <ExpenseEditor trip={trip} user={user} kind={kind} expense={editor.expense}
       onCancel={() => setEditor(undefined)} onSaved={showSaved} />}
   </Screen>;
 }

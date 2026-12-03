@@ -1,7 +1,7 @@
 import type { User } from "firebase/auth";
 import { useRef, useState } from "react";
 import { Modal, ScrollView, Text, TextInput, View } from "react-native";
-import { expenseCategories, type Expense, type ExpenseCategory } from "../../../src/lib/expenses";
+import { expenseCategories, type Expense, type ExpenseCategory, type ExpenseLedgerKind } from "../../../src/lib/expenses";
 import type { ItineraryItem } from "../../../src/lib/itinerary";
 import { decimalToMinor, minorToDecimal } from "../../../src/lib/money";
 import { isCalendarDate, tripCalendar } from "../../../src/lib/trip-calendar";
@@ -14,11 +14,11 @@ export const categories = Object.entries(expenseCategories) as [ExpenseCategory,
 
 export type LedgerTrip = {
   id: string; name: string; currency: string; startDate: string; endDate: string;
-  active: boolean; archived: boolean; destination?: string;
+  active: boolean; archived: boolean; destination?: string; role?: "organizer" | "traveler";
 };
 
-export function ExpenseEditor({ trip, user, expense, onCancel, onSaved }: {
-  trip: LedgerTrip; user: User; expense?: Expense; onCancel: () => void; onSaved: (expense: Expense) => void;
+export function ExpenseEditor({ trip, user, kind, expense, onCancel, onSaved }: {
+  trip: LedgerTrip; user: User; kind: ExpenseLedgerKind; expense?: Expense; onCancel: () => void; onSaved: (expense: Expense) => void;
 }) {
   const [draft, setDraft] = useState(() => ({
     description: expense?.description ?? "",
@@ -26,10 +26,18 @@ export function ExpenseEditor({ trip, user, expense, onCancel, onSaved }: {
     category: expense?.category ?? ("other" as ExpenseCategory),
     paymentDate: expense?.paymentDate ?? tripCalendar().date,
     itineraryItemId: expense?.itineraryItemId ?? "",
+    payerId: expense?.payerId ?? user.uid,
   }));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const saving = useRef(false);
+  const group = kind === "group";
+  const payerLabel = (id: string, name?: string) => id === user.uid
+    ? `${name || user.displayName || "You"}${name || user.displayName ? " (you)" : ""}`
+    : name || "Tripnest traveler";
+  const initialPayer = expense?.payerId
+    ? { id: expense.payerId, label: payerLabel(expense.payerId, expense.payerDisplayName) }
+    : { id: user.uid, label: payerLabel(user.uid) };
   const root = `/api/trips/${trip.id}`;
 
   async function save() {
@@ -43,7 +51,7 @@ export function ExpenseEditor({ trip, user, expense, onCancel, onSaved }: {
     if (!isCalendarDate(paymentDate)) return setError("Enter a valid payment date.");
 
     const values = { description, amountMinor, category: draft.category, paymentDate,
-      itineraryItemId: draft.itineraryItemId || null };
+      itineraryItemId: draft.itineraryItemId || null, ...(group ? { payerId: draft.payerId } : {}) };
     const changes = Object.fromEntries(Object.entries(values).filter(([key, value]) =>
       expense ? value !== (expense[key as keyof typeof values] ?? null) : value !== null,
     ));
@@ -54,9 +62,9 @@ export function ExpenseEditor({ trip, user, expense, onCancel, onSaved }: {
     try {
       const body = JSON.stringify(changes);
       const headers = new Headers({ "Content-Type": "application/json" });
-      const submission = expense ? undefined : await pendingSubmissionKey(`tripnest.personalExpense.${user.uid}.${trip.id}`, body);
+      const submission = expense ? undefined : await pendingSubmissionKey(`tripnest.${kind}Expense.${user.uid}.${trip.id}`, body);
       if (submission) headers.set("Idempotency-Key", submission.key);
-      const result = await tripApi<Expense>(user, `${root}/expenses/personal${expense ? `/${expense.id}` : ""}`, {
+      const result = await tripApi<Expense>(user, `${root}/expenses/${kind}${expense ? `/${expense.id}` : ""}`, {
         method: expense ? "PATCH" : "POST", headers, body,
       });
       await submission?.clear();
@@ -88,6 +96,17 @@ export function ExpenseEditor({ trip, user, expense, onCancel, onSaved }: {
         <Text style={styles.label}>Payment date</Text>
         <TextInput accessibilityLabel="Payment date" placeholder="YYYY-MM-DD" style={styles.input} value={draft.paymentDate}
           onChangeText={paymentDate => setDraft(current => ({ ...current, paymentDate }))} maxLength={10} editable={!busy} />
+        {group && <OptionPicker label="Paid by" empty="Choose payer" required value={draft.payerId} disabled={busy}
+          initial={initialPayer}
+          load={async (signal, cursor) => {
+            const query = new URLSearchParams({ limit: "20" });
+            if (cursor) query.set("cursor", cursor);
+            const page = await tripApi<{ items: { userId: string; displayName?: string }[]; nextCursor: string | null }>(
+              user, `${root}/members?${query}`, { signal },
+            );
+            return { ...page, items: page.items.map(member => ({ id: member.userId, label: payerLabel(member.userId, member.displayName) })) };
+          }}
+          onChange={payerId => setDraft(current => ({ ...current, payerId }))} />}
         <OptionPicker label="Linked itinerary activity (optional)" empty="No linked activity" value={draft.itineraryItemId} disabled={busy}
           initial={expense?.itineraryItemId ? { id: expense.itineraryItemId, label: expense.activity?.title || "Current activity" } : undefined}
           load={async (signal, cursor) => {
@@ -97,6 +116,7 @@ export function ExpenseEditor({ trip, user, expense, onCancel, onSaved }: {
             return { ...page, items: page.items.map(item => ({ id: item.id, label: `${item.title} · ${item.date}` })) };
           }}
           onChange={itineraryItemId => setDraft(current => ({ ...current, itineraryItemId }))} />
+        {group && <Text style={styles.small}>All active trip members can see this expense.</Text>}
         {error ? <ErrorText>{error}</ErrorText> : null}
       </ScrollView>
       <View style={editorSheet.actions}>

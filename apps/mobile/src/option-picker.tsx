@@ -5,9 +5,9 @@ import { Button, ErrorText, styles } from "./ui";
 type Option = { id: string; label: string };
 export type Options = { items: Option[]; nextCursor: string | null };
 
-export function OptionPicker({ label, empty, value, initial, onChange, load, disabled }: {
+export function OptionPicker({ label, empty, value, initial, onChange, load, disabled, required }: {
   label: string; empty: string; value: string; initial?: Option; onChange: (id: string) => void;
-  load: (signal: AbortSignal, cursor?: string) => Promise<Options>; disabled: boolean;
+  load: (signal: AbortSignal, cursor?: string) => Promise<Options>; disabled: boolean; required?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [options, setOptions] = useState<Options>();
@@ -42,7 +42,7 @@ export function OptionPicker({ label, empty, value, initial, onChange, load, dis
       if (!open && !options && !error) void fetchOptions();
     }} />
     {open && <View style={{ paddingLeft: 8, gap: 6 }}>
-      <Button label={empty} secondary disabled={disabled} onPress={() => { onChange(""); setOpen(false); }} />
+      {!required && <Button label={empty} secondary disabled={disabled} onPress={() => { onChange(""); setOpen(false); }} />}
       {options?.items.map(option => <Button key={option.id} label={option.label} secondary selected={option.id === value}
         disabled={disabled} onPress={() => { onChange(option.id); setOpen(false); }} />)}
       {options?.nextCursor && <Button label="More choices" secondary disabled={disabled}

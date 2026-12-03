@@ -1,14 +1,14 @@
 import { NextResponse } from "next/server";
-import { getSessionUser } from "@/server/auth";
+import { getTripApiUser } from "@/server/auth";
 import { getExpense } from "@/server/expenses";
 import { changeExpense, expenseError } from "@/server/expenses-api";
 import { privateHeaders, tripProblem } from "@/server/trip-api";
 
 type Context = { params: Promise<{ tripId: string; ledger: string; expenseId: string }> };
 
-export async function GET(_request: Request, { params }: Context) {
+export async function GET(request: Request, { params }: Context) {
   try {
-    const user = await getSessionUser();
+    const user = await getTripApiUser(request);
     if (!user) return tripProblem(401, "AUTH_REQUIRED", "Sign in to view expenses.");
     const { tripId, expenseId, ledger } = await params;
     if (ledger !== "personal" && ledger !== "group") return tripProblem(404, "NOT_FOUND", "Expense ledger not found.");
