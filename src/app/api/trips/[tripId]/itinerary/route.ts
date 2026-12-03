@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSessionUser } from "@/server/auth";
+import { getTripApiUser } from "@/server/auth";
 import { listItinerary } from "@/server/itinerary";
 import { changeItinerary, itineraryError } from "@/server/itinerary-api";
 import { privateHeaders, tripProblem } from "@/server/trip-api";
@@ -9,7 +9,7 @@ type Context = { params: Promise<{ tripId: string }> };
 
 export async function GET(request: Request, { params }: Context) {
   try {
-    const user = await getSessionUser();
+    const user = await getTripApiUser(request);
     if (!user) return tripProblem(401, "AUTH_REQUIRED", "Sign in to view the itinerary.");
     const { tripId } = await params;
     const trip = await getTripForMember(user.uid, tripId);

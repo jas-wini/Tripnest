@@ -15,7 +15,7 @@ Only public Firebase client configuration belongs in the mobile app. Firebase Ad
 
 Google sign-in → My Trips → Create Trip → Trip Overview. My Trips refreshes when reopened. The create form persists an idempotency key for safe retries. Trip Overview reads the same next activity and upcoming tasks as web. The screens use the mobile Stitch references for Sign In, My Trips, Plan a New Trip, and Trip Overview.
 
-Organizers can edit trip details, choose an automatic or built-in cover, and confirm archive or deletion from Trip Overview. The server enforces the same constraints as the web app. Mobile cover uploads, email-link sign-in, and the remaining trip modules are pending.
+Organizers can edit trip details, choose an automatic or built-in cover, and confirm archive or deletion from Trip Overview. The server enforces the same constraints as the web app. Trip members can filter the itinerary by day and load more activities. Organizers can create, edit, and remove activities. Saves open the saved date and activity creation reuses its submission key on retry. Mobile cover uploads, email-link sign-in, and the remaining trip modules are pending.
 
 ## Android invite links
 

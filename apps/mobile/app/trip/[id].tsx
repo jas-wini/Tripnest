@@ -1,5 +1,5 @@
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
 import { Text, View } from "react-native";
 import { tripApi, type TripOverview } from "../../src/api";
 import { TripCover } from "../../src/cover";
@@ -15,7 +15,7 @@ export default function Overview() {
   const [trip, setTrip] = useState<TripOverview>();
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     if (!user || !id) return;
     const controller = new AbortController();
     setTrip(undefined);
@@ -26,7 +26,7 @@ export default function Overview() {
         if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : "Could not open the trip.");
       });
     return () => controller.abort();
-  }, [user, id, attempt]);
+  }, [user, id, attempt]));
 
   return <Screen warm account={user?.displayName} back={() => router.dismissTo("/my-trips")}>
     {error && <><ErrorText>{error}</ErrorText><Button label="Retry" onPress={() => setAttempt(value => value + 1)} /></>}
@@ -39,6 +39,7 @@ export default function Overview() {
         </View>
         <Text style={styles.body}>{trip.destination} · {tripDateRange(trip.startDate, trip.endDate)}</Text>
       </View>
+      <Button label="Itinerary" icon="route" secondary onPress={() => router.push({ pathname: "/itinerary/[id]", params: { id: trip.id } })} />
       <View style={styles.card}>
         <View style={styles.row}>
           <Icon name="schedule" />

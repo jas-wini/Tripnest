@@ -1,7 +1,7 @@
 import "server-only";
 import { NextResponse } from "next/server";
 import { tripSubmissionKeyPattern } from "@/lib/trip-input";
-import { getSessionUser } from "./auth";
+import { getTripApiUser, nativeIdToken } from "./auth";
 import { ItineraryProblem, parseItineraryChanges, writeItinerary } from "./itinerary";
 import { privateHeaders, tripProblem } from "./trip-api";
 
@@ -13,10 +13,10 @@ export function itineraryError(error: unknown) {
 export async function changeItinerary(request: Request, tripId: string, itemId?: string) {
   const origin = process.env.TRIPNEST_ORIGIN;
   if (!origin) return tripProblem(503, "SERVICE_UNAVAILABLE", "The itinerary is temporarily unavailable.");
-  if (request.headers.get("Origin") !== origin) return tripProblem(403, "CSRF_FAILED", "Request origin is not allowed.");
+  if (request.headers.get("Origin") !== origin && !nativeIdToken(request)) return tripProblem(403, "CSRF_FAILED", "Request origin is not allowed.");
 
   try {
-    const user = await getSessionUser();
+    const user = await getTripApiUser(request);
     if (!user) return tripProblem(401, "AUTH_REQUIRED", "Sign in to update the itinerary.");
     if (request.method === "DELETE" && itemId) {
       await writeItinerary(user.uid, tripId, { kind: "delete", itemId });
