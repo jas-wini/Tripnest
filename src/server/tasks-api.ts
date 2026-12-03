@@ -1,7 +1,7 @@
 import "server-only";
 import { NextResponse } from "next/server";
 import { tripSubmissionKeyPattern } from "@/lib/trip-input";
-import { getSessionUser } from "./auth";
+import { getTripApiUser, nativeIdToken } from "./auth";
 import { TaskProblem, taskChanges, taskCompletion, writeTask } from "./tasks";
 import { privateHeaders, tripProblem } from "./trip-api";
 
@@ -14,10 +14,10 @@ export function taskError(error: unknown) {
 export async function taskMutation(request: Request, tripId: string, kind: "create" | "edit" | "complete", id?: string) {
   const origin = process.env.TRIPNEST_ORIGIN;
   if (!origin) return tripProblem(503, "SERVICE_UNAVAILABLE", "Tasks are temporarily unavailable.");
-  if (request.headers.get("Origin") !== origin) return tripProblem(403, "CSRF_FAILED", "Request origin is not allowed.");
+  if (request.headers.get("Origin") !== origin && !nativeIdToken(request)) return tripProblem(403, "CSRF_FAILED", "Request origin is not allowed.");
 
   try {
-    const user = await getSessionUser();
+    const user = await getTripApiUser(request);
     if (!user) return tripProblem(401, "AUTH_REQUIRED", "Sign in to update tasks.");
     if (request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
       return tripProblem(400, "INVALID_REQUEST", "A JSON request is required.");

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSessionUser } from "@/server/auth";
+import { getTripApiUser } from "@/server/auth";
 import { listTasks } from "@/server/tasks";
 import { taskError, taskMutation } from "@/server/tasks-api";
 import { privateHeaders, tripProblem } from "@/server/trip-api";
@@ -9,7 +9,7 @@ type Context = { params: Promise<{ tripId: string }> };
 
 export async function GET(request: Request, { params }: Context) {
   try {
-    const user = await getSessionUser();
+    const user = await getTripApiUser(request);
     if (!user) return tripProblem(401, "AUTH_REQUIRED", "Sign in to view tasks.");
     const trip = await getTripForMember(user.uid, (await params).tripId);
     if (!trip) return tripProblem(404, "NOT_FOUND", "Trip not found.");

@@ -459,7 +459,7 @@ export async function leaveTrip(uid: string, id: string) {
 }
 
 
-export async function tripMembers(uid: string, tripId: string) {
+export async function tripMembers(uid: string, tripId: string, page?: { limit: number; after?: string }) {
   if (!/^[0-9a-f]{24}$/i.test(tripId)) return [];
   const db = await getDatabase();
   return db.collection<Membership>("memberships").aggregate<{
@@ -473,8 +473,9 @@ export async function tripMembers(uid: string, tripId: string) {
     { $lookup: {
       from: "memberships", localField: "tripId", foreignField: "tripId", as: "members",
       pipeline: [
-        { $match: { status: "active" } },
-        { $sort: { role: 1, joinedAt: 1, _id: 1 } },
+        { $match: { status: "active", ...(page?.after ? { userId: { $gt: page.after } } : {}) } },
+        { $sort: page ? { userId: 1 } : { role: 1, joinedAt: 1, _id: 1 } },
+        ...(page ? [{ $limit: page.limit + 1 }] : []),
         { $lookup: { from: "users", localField: "userId", foreignField: "_id", as: "profile" } },
         { $project: { _id: 0, userId: 1, role: 1, joinedAt: 1, displayName: { $first: "$profile.displayName" } } },
       ],

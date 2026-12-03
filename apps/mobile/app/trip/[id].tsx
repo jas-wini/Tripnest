@@ -41,6 +41,7 @@ export default function Overview() {
       </View>
       <Button label="Ideas" icon="lightbulb-outline" secondary onPress={() => router.push({ pathname: "/ideas/[id]", params: { id: trip.id } })} />
       <Button label="Itinerary" icon="route" secondary onPress={() => router.push({ pathname: "/itinerary/[id]", params: { id: trip.id } })} />
+      <Button label="Tasks" icon="task-alt" secondary onPress={() => router.push({ pathname: "/tasks/[id]", params: { id: trip.id } })} />
       <View style={styles.card}>
         <View style={styles.row}>
           <Icon name="schedule" />
@@ -58,6 +59,7 @@ export default function Overview() {
             <View style={styles.badge}><Text style={styles.badgeText}>To do</Text></View>
           </View>)
           : <Text style={styles.body}>No open tasks assigned to you.</Text>}
+        <Button label="My tasks" plain onPress={() => router.push({ pathname: "/tasks/[id]", params: { id: trip.id, view: "mine" } })} />
       </View>
       <View style={styles.card}>
         <TripCover trip={trip} />
