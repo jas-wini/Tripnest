@@ -102,3 +102,10 @@ export const styles = StyleSheet.create({
   badge: { alignSelf: "flex-start", backgroundColor: palette.pink, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 14 },
   badgeText: { color: palette.plum, fontFamily: "NunitoBold", fontSize: 12 },
 });
+
+export const editorSheet = StyleSheet.create({
+  backdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: "#31132870" },
+  panel: { maxHeight: "88%", backgroundColor: palette.paper, borderTopLeftRadius: 20, borderTopRightRadius: 20 },
+  content: { padding: 20, gap: 13 },
+  actions: { flexDirection: "row", gap: 10, padding: 20, borderTopWidth: 1, borderTopColor: palette.edge },
+});

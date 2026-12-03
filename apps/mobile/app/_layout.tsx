@@ -16,6 +16,7 @@ function Routes() {
       <Stack.Screen name="new-trip" />
       <Stack.Screen name="trip/[id]" />
       <Stack.Screen name="itinerary/[id]" />
+      <Stack.Screen name="ideas/[id]" />
     </Stack.Protected>
     <Stack.Screen name="join/[token]" />
   </Stack>;

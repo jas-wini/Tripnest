@@ -1,13 +1,12 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { CryptoDigestAlgorithm, digestStringAsync, randomUUID } from "expo-crypto";
 import type { User } from "firebase/auth";
 import { useRef, useState } from "react";
-import { Modal, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Modal, ScrollView, Text, TextInput, View } from "react-native";
+import type { Idea } from "../../../src/lib/ideas";
 import type { ItineraryItem } from "../../../src/lib/itinerary";
 import { isCalendarDate } from "../../../src/lib/trip-calendar";
-import { tripSubmissionKeyPattern } from "../../../src/lib/trip-input";
 import { tripApi, type Trip } from "./api";
-import { Button, ErrorText, palette, styles } from "./ui";
+import { pendingSubmissionKey } from "./submission-key";
+import { Button, ErrorText, editorSheet as sheet, styles } from "./ui";
 
 const fields = [
   { key: "title", label: "Activity name", limit: 120, placeholder: "Kayaking at Chapora" },
@@ -17,12 +16,12 @@ const fields = [
   { key: "notes", label: "Notes (optional)", limit: 2000, placeholder: "What should everyone know?" },
 ] as const;
 
-export function ActivityEditor({ trip, user, item, day, onCancel, onSaved }: {
-  trip: Trip; user: User; item?: ItineraryItem; day: string;
+export function ActivityEditor({ trip, user, item, idea, day, onCancel, onSaved }: {
+  trip: Trip; user: User; item?: ItineraryItem; idea?: Pick<Idea, "id" | "title" | "location" | "notes">; day: string;
   onCancel: () => void; onSaved: (item: ItineraryItem) => void;
 }) {
-  const original = { title: item?.title ?? "", date: item?.date ?? day, time: item?.time ?? "",
-    location: item?.location ?? "", notes: item?.notes ?? "" };
+  const original = { title: item?.title ?? idea?.title ?? "", date: item?.date ?? day, time: item?.time ?? "",
+    location: item?.location ?? idea?.location ?? "", notes: item?.notes ?? idea?.notes ?? "" };
   const [draft, setDraft] = useState(original);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -47,22 +46,21 @@ export function ActivityEditor({ trip, user, item, day, onCancel, onSaved }: {
     saving.current = true;
     setBusy(true);
     try {
-      const body = JSON.stringify(changes);
+      const body = JSON.stringify(idea ? {
+        ...changes, sourceIdeaId: idea.id,
+        ...(idea.location && !draft.location.trim() ? { location: null } : {}),
+        ...(idea.notes && !draft.notes.trim() ? { notes: null } : {}),
+      } : changes);
       const path = `/api/trips/${trip.id}/itinerary`;
       const headers = new Headers({ "Content-Type": "application/json" });
-      let storageKey: string | undefined;
-      if (!item) {
-        const digest = await digestStringAsync(CryptoDigestAlgorithm.SHA256, body);
-        storageKey = `tripnest.activitySubmission.${user.uid}.${trip.id}.${digest}`;
-        const previous = await AsyncStorage.getItem(storageKey);
-        const key = previous && tripSubmissionKeyPattern.test(previous) ? previous : randomUUID();
-        if (key !== previous) await AsyncStorage.setItem(storageKey, key);
-        headers.set("Idempotency-Key", key);
-      }
+      const submission = item ? undefined : await pendingSubmissionKey(
+        `tripnest.activitySubmission.${user.uid}.${trip.id}`, body,
+      );
+      if (submission) headers.set("Idempotency-Key", submission.key);
       const result = await tripApi<ItineraryItem>(user, item ? `${path}/${item.id}` : path, {
         method: item ? "PATCH" : "POST", headers, body,
       });
-      if (storageKey) await AsyncStorage.removeItem(storageKey).catch(() => {});
+      await submission?.clear();
       onSaved(result);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Could not save the activity. Try again.");
@@ -77,7 +75,7 @@ export function ActivityEditor({ trip, user, item, day, onCancel, onSaved }: {
     <View style={sheet.backdrop}>
       <View style={sheet.panel} accessibilityViewIsModal>
         <ScrollView contentContainerStyle={sheet.content} keyboardShouldPersistTaps="handled">
-          <Text accessibilityRole="header" style={styles.heading}>{item ? "Edit activity" : "Add activity"}</Text>
+          <Text accessibilityRole="header" style={styles.heading}>{item ? "Edit activity" : idea ? "Schedule idea" : "Add activity"}</Text>
           {fields.map(({ key, label, limit, placeholder }) => (
             <View key={key} style={{ gap: 5 }}>
               <Text style={styles.label}>{label}</Text>
@@ -96,10 +94,3 @@ export function ActivityEditor({ trip, user, item, day, onCancel, onSaved }: {
     </View>
   </Modal>;
 }
-
-const sheet = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: "#31132870" },
-  panel: { maxHeight: "88%", backgroundColor: palette.paper, borderTopLeftRadius: 20, borderTopRightRadius: 20 },
-  content: { padding: 20, gap: 13 },
-  actions: { flexDirection: "row", gap: 10, padding: 20, borderTopWidth: 1, borderTopColor: palette.edge },
-});

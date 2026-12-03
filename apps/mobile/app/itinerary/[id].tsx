@@ -1,6 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { Alert, ScrollView, Text, View } from "react-native";
+import { isCalendarDate } from "../../../../src/lib/trip-calendar";
 import type { ItineraryItem } from "../../../../src/lib/itinerary";
 import { ActivityEditor } from "../../src/activity-editor";
 import { tripApi, type Trip } from "../../src/api";
@@ -17,13 +18,14 @@ function shift(date: string, days: number) {
 }
 
 export default function Itinerary() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, day: requestedDay } = useLocalSearchParams<{ id: string; day?: string }>();
   const router = useRouter();
   const { user } = useSession();
   const path = `/api/trips/${encodeURIComponent(id ?? "")}`;
   const [trip, setTrip] = useState<Trip>();
   const [windowStart, setWindowStart] = useState<string>();
-  const [day, setDay] = useState<string>();
+  const [selectedDay, setDay] = useState<string>();
+  const [usesInitialDay, setUsesInitialDay] = useState(true);
   const [page, setPage] = useState<Page>();
   const [error, setError] = useState("");
   const [listError, setListError] = useState("");
@@ -48,7 +50,12 @@ export default function Itinerary() {
     return () => controller.abort();
   }, [id, user, path, tripAttempt]));
 
-  const start = windowStart ?? trip?.startDate;
+  const candidate = usesInitialDay ? requestedDay : selectedDay;
+  const day = trip && typeof candidate === "string" && isCalendarDate(candidate) &&
+    candidate >= trip.startDate && candidate <= trip.endDate ? candidate : undefined;
+  const offset = trip && day ? Math.floor((Date.parse(day) - Date.parse(trip.startDate)) / millisecondsPerDay) : 0;
+  const start = day && trip ? shift(trip.startDate, Math.floor(offset / daysPerWindow) * daysPerWindow)
+    : windowStart ?? trip?.startDate;
   const end = start && trip
     ? new Date(Math.min(Date.parse(start) + (daysPerWindow - 1) * millisecondsPerDay, Date.parse(trip.endDate))).toISOString().slice(0, 10)
     : undefined;
@@ -90,6 +97,7 @@ export default function Itinerary() {
   function changeFilter(value?: string) {
     setSaved("");
     setPage(undefined);
+    setUsesInitialDay(false);
     setDay(value);
   }
 
@@ -125,8 +133,15 @@ export default function Itinerary() {
     for (let offset = 0; Date.parse(start) + offset * millisecondsPerDay <= Date.parse(end); offset++) dates.push(shift(start, offset));
   }
   const organizer = trip?.role === "organizer";
-  return <Screen warm account={user?.displayName} back={() =>
-    router.dismissTo({ pathname: "/trip/[id]", params: { id } })}>
+  function goBack() {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace({ pathname: "/trip/[id]", params: { id } });
+    }
+  }
+
+  return <Screen warm account={user?.displayName} back={goBack}>
     {error ? <><ErrorText>{error}</ErrorText><Button label="Retry" onPress={() => setTripAttempt(value => value + 1)} /></> : null}
     {!trip && !error && <Text style={styles.body}>Loading trip…</Text>}
     {trip && <>
@@ -137,8 +152,8 @@ export default function Itinerary() {
       <View style={styles.row}><Icon name="route" /><Text accessibilityRole="header" style={styles.title}>Itinerary</Text></View>
       {organizer && <Button label="Add activity" icon="add" onPress={() => setEditor({ day: day ?? start ?? trip.startDate })} />}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ gap: 8 }}>
-        <Button label={start === trip.startDate && end === trip.endDate ? "All days" : "All shown days"} secondary selected={!day} disabled={!day} onPress={() => changeFilter()} />
+        style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ alignItems: "center", gap: 8 }}>
+        <Button label={start === trip.startDate && end === trip.endDate ? "All days" : "All shown days"} secondary selected={!day} disabled={!day} onPress={() => { setWindowStart(start); changeFilter(); }} />
         {dates.map(date => <Button key={date} label={chipDate.format(new Date(date))} secondary selected={day === date}
           disabled={day === date} onPress={() => changeFilter(date)} />)}
       </ScrollView>

@@ -39,6 +39,7 @@ export default function Overview() {
         </View>
         <Text style={styles.body}>{trip.destination} · {tripDateRange(trip.startDate, trip.endDate)}</Text>
       </View>
+      <Button label="Ideas" icon="lightbulb-outline" secondary onPress={() => router.push({ pathname: "/ideas/[id]", params: { id: trip.id } })} />
       <Button label="Itinerary" icon="route" secondary onPress={() => router.push({ pathname: "/itinerary/[id]", params: { id: trip.id } })} />
       <View style={styles.card}>
         <View style={styles.row}>
