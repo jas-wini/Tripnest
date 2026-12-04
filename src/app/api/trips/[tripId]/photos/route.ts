@@ -4,7 +4,7 @@ import { privateHeaders } from "@/server/trip-api";
 
 export async function GET(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
   try {
-    const user = await photoUser();
+    const user = await photoUser(request);
     const query = new URL(request.url).searchParams;
     const size = query.get("limit") ?? "24";
     const limit = Number(size);

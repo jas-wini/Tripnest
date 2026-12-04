@@ -4,7 +4,7 @@ import { privateHeaders } from "@/server/trip-api";
 
 export async function POST(request: Request, { params }: { params: Promise<{ tripId: string; photoId: string }> }) {
   try {
-    const user = await photoUser(request);
+    const user = await photoUser(request, true);
     const { tripId, photoId } = await params;
     const photo = await finalizePhoto(user.uid, tripId, photoId);
     return Response.json({ data: photo ?? { status: "processing" } }, {

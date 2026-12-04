@@ -43,6 +43,7 @@ export default function Overview() {
       <Button label="Itinerary" icon="route" secondary onPress={() => router.push({ pathname: "/itinerary/[id]", params: { id: trip.id } })} />
       <Button label="Tasks" icon="task-alt" secondary onPress={() => router.push({ pathname: "/tasks/[id]", params: { id: trip.id } })} />
       <Button label="Expenses" icon="payments" secondary onPress={() => router.push({ pathname: "/expenses/[id]", params: { id: trip.id } })} />
+      <Button label="Photos" icon="photo-library" secondary onPress={() => router.push({ pathname: "/photos/[id]", params: { id: trip.id } })} />
       <View style={styles.card}>
         <View style={styles.row}>
           <Icon name="schedule" />

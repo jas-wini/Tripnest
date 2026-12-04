@@ -17,6 +17,12 @@ export function apiOrigin() {
   return origin.replace(/\/$/, "");
 }
 
+export class TripApiError extends Error {
+  constructor(message: string, public readonly status: number, public readonly code?: string) {
+    super(message);
+  }
+}
+
 export async function tripApiResponse(user: User | null, path: string, init?: RequestInit) {
   const endpoint = apiOrigin() + path;
   const headers = new Headers(init?.headers);
@@ -29,7 +35,10 @@ export async function tripApiResponse(user: User | null, path: string, init?: Re
   }
   if (!response.ok) {
     const payload = await response.json().catch(() => null);
-    throw new Error(Object.values(payload?.error?.fields ?? {}).join(" ") || payload?.error?.message || "Tripnest is temporarily unavailable.");
+    throw new TripApiError(
+      Object.values(payload?.error?.fields ?? {}).join(" ") || payload?.error?.message || "Tripnest is temporarily unavailable.",
+      response.status, payload?.error?.code,
+    );
   }
   return response;
 }

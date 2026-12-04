@@ -14,8 +14,8 @@ export function Icon({ name, color = palette.header, size = 20 }: {
   return <MaterialIcons name={name} size={size} color={color} accessible={false} />;
 }
 
-export function Screen({ children, account, warm, back, backDisabled }: {
-  children: ReactNode; account?: string | null; warm?: boolean; back?: () => void; backDisabled?: boolean;
+export function Screen({ children, account, warm, back, backDisabled, scroll = true }: {
+  children: ReactNode; account?: string | null; warm?: boolean; back?: () => void; backDisabled?: boolean; scroll?: boolean;
 }) {
   const { bottom } = useSafeAreaInsets();
   const initials = account?.trim().split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join("").toUpperCase();
@@ -36,7 +36,9 @@ export function Screen({ children, account, warm, back, backDisabled }: {
         <View style={styles.avatar}><Text style={styles.avatarText}>{initials}</Text></View>
       </View>}
     </View>
-    <ScrollView style={{ backgroundColor }} contentContainerStyle={[styles.content, { paddingBottom: 20 + bottom }]} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+    {scroll ? <ScrollView style={{ backgroundColor }} contentContainerStyle={[styles.content, { paddingBottom: 20 + bottom }]} keyboardShouldPersistTaps="handled">
+      {children}
+    </ScrollView> : <View style={{ flex: 1, backgroundColor, paddingBottom: bottom }}>{children}</View>}
   </SafeAreaView>;
 }
 

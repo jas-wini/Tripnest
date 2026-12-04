@@ -1,15 +1,15 @@
 import "server-only";
-import { getSessionUser } from "./auth";
+import { getTripApiUser, nativeIdToken } from "./auth";
 import { PhotoProblem } from "./photos";
 import { tripProblem } from "./trip-api";
 
-export async function photoUser(request?: Request) {
-  if (request) {
+export async function photoUser(request: Request, mutation = false) {
+  if (mutation) {
     const origin = process.env.TRIPNEST_ORIGIN;
     if (!origin) throw new PhotoProblem(503, "SERVICE_UNAVAILABLE", "Photo uploads are temporarily unavailable.");
-    if (request.headers.get("Origin") !== origin) throw new PhotoProblem(403, "CSRF_FAILED", "Request origin is not allowed.");
+    if (request.headers.get("Origin") !== origin && !nativeIdToken(request)) throw new PhotoProblem(403, "CSRF_FAILED", "Request origin is not allowed.");
   }
-  const user = await getSessionUser();
+  const user = await getTripApiUser(request);
   if (!user) throw new PhotoProblem(401, "AUTH_REQUIRED", "Sign in to continue.");
   return user;
 }

@@ -7,6 +7,6 @@
     "orientation": "portrait",
     "platforms": ["android"],
     "android": { "package": "com.tripnest.app" },
-    "plugins": ["expo-router", "@react-native-google-signin/google-signin"]
+    "plugins": ["expo-router", "@react-native-google-signin/google-signin", ["expo-image-picker", { "microphonePermission": false, "cameraPermission": false }]]
   }
 }

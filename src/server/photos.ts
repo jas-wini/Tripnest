@@ -1,5 +1,5 @@
 import "server-only";
-import { ObjectId, type ClientSession, type Db, type Document } from "mongodb";
+import { Binary, ObjectId, type ClientSession, type Db, type Document } from "mongodb";
 import sharp from "sharp";
 import { maxPhotoBytes, photoTypes, type AlbumPhoto, type PhotoType } from "@/lib/photos";
 import { getDatabase, getMongoClient } from "./database";
@@ -14,6 +14,7 @@ type Photo = {
   status: "pending" | "processing" | "ready" | "deleting" | "deleted";
   stagingKey: string; declaredContentType: PhotoType; declaredSize: number; uploadExpiresAt: Date;
   publishedKey?: string; verifiedContentType?: PhotoType; sizeBytes?: number; readyAt?: Date;
+  thumbnail?: { publishedKey: string; bytes: Binary };
   finalizeAttemptId?: string; finalizeLeaseUntil?: Date; deletedAt?: Date; createdAt: Date; updatedAt: Date;
 };
 type Cleanup = { _id: string; photoId: ObjectId; dueAt: Date };
@@ -85,6 +86,7 @@ export async function listPhotos(uid: string, trip: string, limit: number, curso
   const rows = await db.collection<Photo>("photos").aggregate<Photo & { uploader?: string }>([
     { $match: { tripId, status: "ready", ...after } },
     { $sort: { readyAt: -1, _id: -1 } }, { $limit: limit + 1 },
+    { $project: { thumbnail: 0 } },
     { $lookup: { from: "users", localField: "uploaderId", foreignField: "_id", as: "profile", pipeline: [{ $project: { displayName: 1 } }] } },
     { $set: { uploader: { $first: "$profile.displayName" } } },
   ]).toArray();
@@ -198,15 +200,34 @@ export async function finalizePhoto(uid: string, trip: string, photo: string) {
   }
 }
 
-export async function getPhotoContent(uid: string, trip: string, photo: string) {
+export async function getPhotoContent(uid: string, trip: string, photo: string, thumbnail = false) {
   const tripId = id(trip), _id = id(photo);
   const db = await getDatabase();
   await member(db, tripId, uid);
-  const row = await db.collection<Photo>("photos").findOne({ _id, tripId, status: "ready" });
+  const photos = db.collection<Photo>("photos");
+  const selector = { _id, tripId, status: "ready" as const };
+  const row = await photos.findOne(selector, {
+    projection: { publishedKey: 1, verifiedContentType: 1, ...(thumbnail ? { thumbnail: 1 } : {}) },
+  });
   if (!row?.publishedKey || !row.verifiedContentType || !photoTypes.includes(row.verifiedContentType)) missing();
-  const object = await readPhotoObject(row.publishedKey);
+  const { publishedKey } = row;
+  if (thumbnail && row.thumbnail?.publishedKey === publishedKey) {
+    return { type: "image/webp", body: Uint8Array.from(row.thumbnail.bytes.value()) };
+  }
+
+  const object = await readPhotoObject(publishedKey);
   if (!object.Body) missing();
-  return { type: row.verifiedContentType, stream: object.Body.transformToWebStream() };
+  if (thumbnail) {
+    const bytes = await object.Body.transformToByteArray();
+    const image = await sharp(bytes, { limitInputPixels: 25_000_000 }).rotate()
+      .resize(360, 360, { fit: "cover", withoutEnlargement: true }).webp({ quality: 76 }).toBuffer();
+    const saved = await photos.updateOne({ ...selector, publishedKey }, {
+      $set: { thumbnail: { publishedKey, bytes: new Binary(image) } },
+    });
+    if (!saved.matchedCount) missing();
+    return { type: "image/webp", body: Uint8Array.from(image) };
+  }
+  return { type: row.verifiedContentType, body: object.Body.transformToWebStream() };
 }
 
 export async function removePhoto(uid: string, trip: string, photo: string) {
@@ -230,7 +251,9 @@ export async function queuePhotoDeletion(db: Db, session: ClientSession, scope: 
   }).toArray();
   if (!rows.length) return;
 
-  await photos.updateMany(filter, { $set: { status: "deleting", deletedAt: now, updatedAt: now } }, { session });
+  await photos.updateMany(filter, {
+    $set: { status: "deleting", deletedAt: now, updatedAt: now }, $unset: { thumbnail: "" },
+  }, { session });
   const jobs = rows.flatMap(({ _id, publishedKey }) => publishedKey ? [{ _id: publishedKey, photoId: _id, dueAt: now }] : []);
   if (jobs.length) await db.collection<Cleanup>("photoCleanup").insertMany(jobs, { session });
 }
