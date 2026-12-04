@@ -44,6 +44,7 @@ export default function Overview() {
       <Button label="Tasks" icon="task-alt" secondary onPress={() => router.push({ pathname: "/tasks/[id]", params: { id: trip.id } })} />
       <Button label="Expenses" icon="payments" secondary onPress={() => router.push({ pathname: "/expenses/[id]", params: { id: trip.id } })} />
       <Button label="Photos" icon="photo-library" secondary onPress={() => router.push({ pathname: "/photos/[id]", params: { id: trip.id } })} />
+      <Button label="People" icon="group" secondary onPress={() => router.push({ pathname: "/people/[id]", params: { id: trip.id } })} />
       <View style={styles.card}>
         <View style={styles.row}>
           <Icon name="schedule" />
@@ -73,7 +74,8 @@ export default function Overview() {
           </View>
         )}
       </View>
-      {trip.role === "organizer" && user && <InviteShare trip={trip} user={user} />}
+      {trip.role === "organizer" && user && <InviteShare trip={trip} user={user}
+        onManage={() => router.push({ pathname: "/people/[id]", params: { id: trip.id } })} />}
       {trip.role === "organizer" && user && <TripSettings trip={trip} user={user} key={trip.id}
         onSaved={updated => setTrip(current => current && { ...current, ...updated, cover: updated.cover })}
         onClosed={() => router.dismissTo("/my-trips")} />}

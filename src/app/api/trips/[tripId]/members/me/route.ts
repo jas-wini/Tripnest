@@ -1,14 +1,14 @@
-import { getSessionUser } from "@/server/auth";
+import { getTripApiUser, nativeIdToken } from "@/server/auth";
 import { privateHeaders, tripProblem } from "@/server/trip-api";
 import { leaveTrip } from "@/server/trips";
 
 export async function DELETE(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
   const origin = process.env.TRIPNEST_ORIGIN;
   if (!origin) return tripProblem(503, "SERVICE_UNAVAILABLE", "Leaving the trip is temporarily unavailable.");
-  if (request.headers.get("Origin") !== origin) return tripProblem(403, "CSRF_FAILED", "Request origin is not allowed.");
+  if (request.headers.get("Origin") !== origin && !nativeIdToken(request)) return tripProblem(403, "CSRF_FAILED", "Request origin is not allowed.");
 
   try {
-    const user = await getSessionUser();
+    const user = await getTripApiUser(request);
     if (!user) return tripProblem(401, "AUTH_REQUIRED", "Sign in to leave the trip.");
     const { tripId } = await params;
     const result = await leaveTrip(user.uid, tripId);

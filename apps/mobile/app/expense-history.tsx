@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { minorAmount } from "../../../src/lib/money";
@@ -18,6 +18,7 @@ type Page = {
 
 export default function ExpenseHistory() {
   const router = useRouter();
+  const { left } = useLocalSearchParams<{ left?: string }>();
   const { user } = useSession();
   const [page, setPage] = useState<Page>();
   const [error, setError] = useState("");
@@ -61,6 +62,9 @@ export default function ExpenseHistory() {
       <Icon name="lock-outline" />
       <Text style={[styles.body, { flex: 1 }]}>Your personal expenses across trips. Only you can see them.</Text>
     </View>
+    {left === "1" && <Text accessibilityLiveRegion="polite" style={styles.body}>
+      You left the trip. Your personal expenses and reports are still available here.
+    </Text>}
     {error ? <><ErrorText>{error}</ErrorText><Button label="Retry" secondary onPress={() => void load()} /></> : null}
     {busy && <Text style={styles.body}>Loading expense history…</Text>}
     {page && <>

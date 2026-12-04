@@ -1,7 +1,7 @@
 import "server-only";
 import { NextResponse } from "next/server";
 import { invitePath } from "@/lib/trip-invite";
-import { getSessionUser } from "./auth";
+import { getTripApiUser, nativeIdToken } from "./auth";
 import { privateHeaders, tripProblem } from "./trip-api";
 import { manageInvite } from "./trips";
 
@@ -16,10 +16,10 @@ export function inviteResponse(invite: { token: string | null; createdAt: Date; 
 export async function changeInvite(request: Request, tripId: string, action: "rotate" | "revoke") {
   const origin = process.env.TRIPNEST_ORIGIN;
   if (!origin) return tripProblem(503, "SERVICE_UNAVAILABLE", "Invite management is temporarily unavailable.");
-  if (request.headers.get("Origin") !== origin) return tripProblem(403, "CSRF_FAILED", "Request origin is not allowed.");
+  if (request.headers.get("Origin") !== origin && !nativeIdToken(request)) return tripProblem(403, "CSRF_FAILED", "Request origin is not allowed.");
 
   try {
-    const user = await getSessionUser();
+    const user = await getTripApiUser(request);
     if (!user) return tripProblem(401, "AUTH_REQUIRED", "Sign in to manage the invite.");
     const body = await request.json().catch(() => null);
     const version = body?.version;
