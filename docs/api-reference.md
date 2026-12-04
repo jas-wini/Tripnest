@@ -71,6 +71,8 @@ A trip summary contains `id,name,destination,startDate,endDate,currency,role`. T
 | `POST /api/invites/preview` | Public with a valid invite. Optional authentication | `{token}` | `200` limited trip preview with organizer, member count, and viewer-specific `alreadyJoined`. `410` if the link is unavailable. |
 | `POST /api/invites/redeem` | Signed-in user | `{token}` | `200` trip summary. Returns the existing membership or joins as a traveler. An unusable link returns `410`. |
 | `POST /T/invite/email` | Organizer | `{email,requestId,version}` | `200` with `{requestId,status:"accepted"}` after Resend accepts the send. `202` with `status:"pending"` if the same attempt is still running. |
+| `POST /api/invites/native-continuation` | Public native JSON request without an Origin header or browser cookies | `{token,email}` | `201` with a 24-hour opaque reference bound to the normalized email and active invite. Each active invite allows 20 native requests per fixed 10-minute window. Excess requests return `429 RATE_LIMITED` with `Retry-After`. |
+| `GET /api/invites/native-continuation?reference=…` | Verified Firebase bearer token for the intended email | — | `200` with the invite token. `403` for a different or unverified account, or `410` if the reference or invite is unavailable. |
 
 Use the version returned with the invite shown in the confirmation. Send `version: null` when no link is active. Refresh with GET after a conflict or ambiguous network failure before trying again. If an active legacy link cannot be copied, its version is returned with `url: null` so the organizer can replace or revoke it.
 

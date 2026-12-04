@@ -100,6 +100,8 @@ export default function JoinTrip() {
       {actionError ? <ErrorText>{actionError}</ErrorText> : null}
       <Button label={busy ? "Please wait…" : user ? "Join trip" : "Sign in with Google to join"}
         onPress={() => void proceed()} disabled={busy || loading} />
+      {!user && <Button secondary label="Sign in with email to join" disabled={busy || loading}
+        onPress={() => router.push({ pathname: "/email-sign-in", params: { invite: token } })} />}
     </View>}
   </Screen>;
 }

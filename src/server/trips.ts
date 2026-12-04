@@ -501,6 +501,7 @@ function continuationRecipientDigest(email: string) {
     .digest("hex");
 }
 
+let nativeContinuationLimitIndex: Promise<string> | undefined;
 let continuationIndex: Promise<string> | undefined;
 let inviteResendCooldownIndex: Promise<string> | undefined;
 
@@ -514,11 +515,35 @@ async function storeInviteContinuation(db: Db, details: Omit<InviteContinuation,
   return reference;
 }
 
-export async function createInviteContinuation(token: string, email: string) {
+async function reserveNativeContinuation(db: Db, tokenDigest: string, now: Date) {
+  const windowMs = 10 * 60 * 1000;
+  const limit = 20;
+  const windowStart = Math.floor(now.getTime() / windowMs) * windowMs;
+  const expiresAt = new Date(windowStart + windowMs);
+  const attempts = db.collection<{ _id: string; count: number; expiresAt: Date }>("nativeInviteContinuationLimits");
+  nativeContinuationLimitIndex ??= attempts.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }).catch((error: unknown) => {
+    nativeContinuationLimitIndex = undefined;
+    throw error;
+  });
+  await nativeContinuationLimitIndex;
+
+  const result = await attempts.findOneAndUpdate(
+    { _id: `${tokenDigest}:${windowStart}` },
+    [{ $set: { expiresAt, count: { $min: [limit + 1, { $add: [{ $ifNull: ["$count", 0] }, 1] }] } } }],
+    { upsert: true, returnDocument: "after" },
+  );
+  if (!result || result.count > limit) {
+    throw new InviteRateLimit(Math.max(1, Math.ceil((expiresAt.getTime() - Date.now()) / 1000)));
+  }
+}
+
+export async function createInviteContinuation(token: string, email: string, options?: { native?: boolean }) {
   const db = await getDatabase();
   const tokenDigest = createHash("sha256").update(token).digest("hex");
   const invite = await db.collection<Invite>("invites").findOne({ tokenDigest, status: "active" });
   if (!invite?.encryptedToken) return null;
+
+  if (options?.native) await reserveNativeContinuation(db, tokenDigest, new Date());
 
   const references = db.collection<InviteContinuation>("inviteContinuations");
   continuationIndex ??= references.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }).catch((error: unknown) => {

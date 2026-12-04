@@ -26,3 +26,13 @@ Organizers can share the active invite from Trip Overview using the Android shar
 For a distributed Android build, set `TRIPNEST_ANDROID_APP_LINK_HOST` to the public hostname in the deployment’s invite URLs, such as `tripnest-a.vercel.app`. This build handles only HTTPS `/join/` URLs on that host. Leave the variable empty for builds without a public association. Set `TRIPNEST_ANDROID_APP_LINK_SHA256` on the web deployment to the SHA-256 fingerprint of the Android certificate that signs the distributed build. Use a comma-separated value only when the site should verify more than one signed build. Redeploy the web app, regenerate the Android native project with Expo Prebuild, and rebuild the APK. The verification file is served at `/.well-known/assetlinks.json`. The existing web invite opens when Android has no verified app association. Local development can test route handling with `tripnest://join/<token>`.
 
 [Expo Android App Links](https://docs.expo.dev/linking/android-app-links/)
+
+## Android email sign-in
+
+The sign-in and invitation screens can request a Firebase email link. Open it on Android and confirm the address used to request it. A trip invitation resumes after sign-in and still requires the traveler to confirm joining. If the app cannot open the link, Firebase uses the existing Tripnest browser sign-in page.
+
+Enable Firebase Email Link sign-in and authorize the public Tripnest web domain. The default browser fallback uses the HTTPS `EXPO_PUBLIC_API_ORIGIN`. For a local API, set `EXPO_PUBLIC_EMAIL_LINK_ORIGIN` to an authorized HTTPS Tripnest web deployment that shares the same Firebase project and trip data. Deploy the native continuation API to the backend used by the app.
+
+Register the SHA-1 and SHA-256 of the Android signing certificate in Firebase for `com.tripnest.app`. The Expo config registers `/__/auth/links` on the project's default Firebase Hosting domain separately from the Tripnest invite host. Run Expo Prebuild and rebuild the APK after changing these settings. Verify that Android opens the Firebase Hosting link in Tripnest with the signing certificate used by the installed build.
+
+[Firebase Android email link setup](https://firebase.google.com/docs/auth/android/email-link-auth)

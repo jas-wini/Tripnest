@@ -25,6 +25,7 @@ function Routes() {
       <Stack.Screen name="expense-history" />
     </Stack.Protected>
     <Stack.Screen name="join/[token]" />
+    <Stack.Screen name="email-sign-in" />
   </Stack>;
 }
 
