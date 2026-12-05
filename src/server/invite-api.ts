@@ -2,6 +2,7 @@ import "server-only";
 import { NextResponse } from "next/server";
 import { invitePath } from "@/lib/trip-invite";
 import { getTripApiUser, nativeIdToken } from "./auth";
+import { inviteEmailEnabled } from "./invite-email";
 import { privateHeaders, tripProblem } from "./trip-api";
 import { manageInvite } from "./trips";
 
@@ -10,6 +11,7 @@ export function inviteResponse(invite: { token: string | null; createdAt: Date; 
     url: invite.token ? new URL(invitePath(invite.token), origin).href : null,
     createdAt: invite.createdAt,
     version: invite.version,
+    emailEnabled: inviteEmailEnabled(),
   } : null }, { headers: privateHeaders });
 }
 

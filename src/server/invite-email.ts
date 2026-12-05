@@ -31,6 +31,17 @@ export class InviteEmailProblem extends Error {
 const hour = 60 * 60 * 1000;
 let rateIndex: Promise<string> | undefined;
 
+function inviteEmailConfig() {
+  const key = process.env.RESEND_API_KEY;
+  const from = process.env.TRIPNEST_INVITE_FROM;
+  const digestKey = process.env.TRIPNEST_INVITE_KEY;
+  return key && from && digestKey ? { key, from, digestKey } : null;
+}
+
+export function inviteEmailEnabled() {
+  return Boolean(inviteEmailConfig());
+}
+
 export async function sendInviteEmail(uid: string, id: string, email: string, requestId: string, version: string, origin: string) {
   const result = await getActiveInvite(uid, id);
   if (result.access === "missing") throw new InviteEmailProblem(404, "NOT_FOUND", "Trip not found.");
@@ -39,13 +50,12 @@ export async function sendInviteEmail(uid: string, id: string, email: string, re
   const changed = () => new InviteEmailProblem(409, "INVITE_CHANGED", "The invite link changed. Refresh it before sending.");
   if (!invite?.token || invite.version !== version) throw changed();
 
-  const key = process.env.RESEND_API_KEY;
-  const from = process.env.TRIPNEST_INVITE_FROM;
-  const digestKey = process.env.TRIPNEST_INVITE_KEY;
-  if (!key || !from || !digestKey) {
+  const config = inviteEmailConfig();
+  if (!config) {
     throw new InviteEmailProblem(503, "INVITE_EMAIL_UNAVAILABLE", "Email invitations are unavailable. You can copy the invite link.");
   }
 
+  const { key, from, digestKey } = config;
   const tripId = new ObjectId(id);
   const inviteId = new ObjectId(version);
   const db = await getDatabase();

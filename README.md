@@ -45,4 +45,4 @@ To enable **Invite by email** in the People tab, set the server-only `RESEND_API
 
 Set `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and `R2_BUCKET` in `.env.local` or the deployment environment. Keep the R2 bucket private and scope the credentials to that bucket. Configure its CORS policy with the exact `TRIPNEST_ORIGIN` as an allowed origin, `PUT` as an allowed method, and `Content-Type` as an allowed header.
 
-Configure a scheduler to call `GET /api/internal/photo-cleanup` with `Authorization: Bearer <CRON_SECRET>` every few minutes. It removes deleted photos, abandoned staging uploads, and objects from interrupted publish attempts. No schedule is installed by the application.
+Vercel Production runs photo cleanup daily at 21:00 UTC using the schedule in `vercel.json`. Set `CRON_SECRET` in the production environment so Vercel can authenticate the request. Other deployments can schedule an authenticated `GET /api/internal/photo-cleanup` with `Authorization: Bearer <CRON_SECRET>`. The job removes deleted photos, abandoned staging uploads, and objects from interrupted publish attempts.

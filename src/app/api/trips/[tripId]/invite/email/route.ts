@@ -1,15 +1,15 @@
 import { NextResponse } from "next/server";
 import { tripSubmissionKeyPattern } from "@/lib/trip-input";
-import { getSessionUser } from "@/server/auth";
+import { getTripApiUser, nativeIdToken } from "@/server/auth";
 import { InviteEmailProblem, sendInviteEmail } from "@/server/invite-email";
 import { privateHeaders, tripProblem } from "@/server/trip-api";
 
 export async function POST(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
   const origin = process.env.TRIPNEST_ORIGIN;
   if (!origin) return tripProblem(503, "SERVICE_UNAVAILABLE", "Email invitations are temporarily unavailable.");
-  if (request.headers.get("Origin") !== origin) return tripProblem(403, "CSRF_FAILED", "Request origin is not allowed.");
+  if (request.headers.get("Origin") !== origin && !nativeIdToken(request)) return tripProblem(403, "CSRF_FAILED", "Request origin is not allowed.");
   try {
-    const user = await getSessionUser();
+    const user = await getTripApiUser(request);
     if (!user) return tripProblem(401, "AUTH_REQUIRED", "Sign in to send an invite.");
     const body = await request.json().catch(() => null);
     const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";

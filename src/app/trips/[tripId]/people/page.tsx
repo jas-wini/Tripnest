@@ -1,3 +1,4 @@
+import { inviteEmailEnabled } from "@/server/invite-email";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { signInPath } from "@/app/sign-in/return-path";
@@ -72,7 +73,7 @@ export default async function PeoplePage({ params }: { params: Promise<{ tripId:
           </section>
           {organizer && <section className={shell.panel} aria-labelledby="people-invite">
             <h2 id="people-invite">Invite people</h2>
-            <InviteManagement tripId={trip.id} initialInvite={activeInvite} emailEnabled={Boolean(process.env.RESEND_API_KEY && process.env.TRIPNEST_INVITE_FROM)} />
+            <InviteManagement tripId={trip.id} initialInvite={activeInvite} emailEnabled={inviteEmailEnabled()} />
           </section>}
         </div>
       </main>

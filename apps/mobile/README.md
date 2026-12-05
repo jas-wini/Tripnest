@@ -19,7 +19,7 @@ Organizers can edit trip details, choose an automatic or built-in cover, and con
 
 ## Android invite links
 
-Trip People lists active members and their roles. Organizers can create, share, replace, or revoke the invite from People. Travelers who confirm leaving return to Expense History, where their personal ledgers and reports remain available.
+Trip People lists active members and their roles. Organizers can create, share, email, replace, or revoke the invite from People. Email delivery uses the same server-side Resend configuration and invite as the web app. The form confirms provider acceptance and reuses the request key on retry. Travelers who confirm leaving return to Expense History, where their personal ledgers and reports remain available.
 
 Organizers can share the active invite from Trip Overview using the Android share sheet. The share sheet uses the exact invite URL returned by the API for the current deployment. The Android invite screen supports Google sign-in in place, explicit joining, and direct Overview access for existing members.
 

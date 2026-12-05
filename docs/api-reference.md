@@ -8,7 +8,7 @@
 - The API is same-origin under `/api`. In the tables, `/T` abbreviates `/api/trips/{tripId}`. Braced names are path parameters. The SDK and UI use the full paths.
 - JSON requests use `Content-Type: application/json`. Successful JSON responses use `{"data": ...}`. A list uses `{"data":{"items":[],"nextCursor":null}}`. A `204` response has no body. PDF and photo routes return binary bodies.
 - Authenticated requests use the Firebase-backed session cookie. Browser mutations, including session creation and sign-out, require the app's CSRF protection. The server derives identity and permissions from the session and MongoDB. Sensitive responses use `Cache-Control: private, no-store`.
-- The Android foundation also accepts a Firebase ID token in `Authorization: Bearer …` on trip list, create, overview, settings, cover, and invite preview, read, rotation, revocation, and redemption routes, plus itinerary, ideas, and tasks reads and mutations and the active member roster and traveler departure, as well as personal and group expense reads, mutations, and PDF reports, plus private Expense History and trip photo listing, upload, publication, content, and deletion. Native token requests send neither browser cookies nor an Origin header. The server verifies the token and checks for revocation, then uses the same user ID and membership checks as the web app. Browser mutations continue to require the configured origin and session cookie.
+- The Android foundation also accepts a Firebase ID token in `Authorization: Bearer …` on trip list, create, overview, settings, cover, and invite preview, read, rotation, revocation, organizer email delivery, and redemption routes, plus itinerary, ideas, and tasks reads and mutations and the active member roster and traveler departure, as well as personal and group expense reads, mutations, and PDF reports, plus private Expense History and trip photo listing, upload, publication, content, and deletion. Native token requests send neither browser cookies nor an Origin header. The server verifies the token and checks for revocation, then uses the same user ID and membership checks as the web app. Browser mutations continue to require the configured origin and session cookie.
 - Trip and resource IDs are strings representing MongoDB ObjectIds. User IDs are Firebase UIDs. Calendar dates use `YYYY-MM-DD`, itinerary times use local clock values in `HH:mm`, and event timestamps use ISO 8601 UTC.
 - Monetary values are base-10 strings of integer minor units. For an INR trip, `"120000"` means ₹1,200. The API returns the trip currency with expense totals. Supported category codes are `flights`, `accommodation`, `food`, `transport`, `activities`, and `other`.
 - List routes accept an opaque `cursor` and optional `limit` (proposed default 20, maximum 100). Cursors are scoped to the route, trip, viewer where applicable, and filters. Use a stable ID tie-breaker. Expense and task summaries cover the entire authorized ledger or checklist, independent of pagination.
@@ -65,7 +65,7 @@ A trip summary contains `id,name,destination,startDate,endDate,currency,role`. T
 
 | Method and path | Access | Request | Success |
 |---|---|---|---|
-| `GET /T/invite` | Organizer | — | `200` active invite with `url,createdAt,version`, or `data: null` |
+| `GET /T/invite` | Organizer | — | `200` active invite with `url,createdAt,version,emailEnabled`, or `data: null` |
 | `POST /T/invite/rotate` | Organizer | `{version}` | `200` newly issued invite. Revokes the old link. A stale version returns `409 INVITE_CHANGED`. |
 | `DELETE /T/invite` | Organizer | `{version}` | `204` revokes the matching invite, if any. A stale version returns `409 INVITE_CHANGED`. |
 | `POST /api/invites/preview` | Public with a valid invite. Optional authentication | `{token}` | `200` limited trip preview with organizer, member count, and viewer-specific `alreadyJoined`. `410` if the link is unavailable. |
@@ -73,6 +73,8 @@ A trip summary contains `id,name,destination,startDate,endDate,currency,role`. T
 | `POST /T/invite/email` | Organizer | `{email,requestId,version}` | `200` with `{requestId,status:"accepted"}` after Resend accepts the send. `202` with `status:"pending"` if the same attempt is still running. |
 | `POST /api/invites/native-continuation` | Public native JSON request without an Origin header or browser cookies | `{token,email}` | `201` with a 24-hour opaque reference bound to the normalized email and active invite. Each active invite allows 20 native requests per fixed 10-minute window. Excess requests return `429 RATE_LIMITED` with `Retry-After`. |
 | `GET /api/invites/native-continuation?reference=…` | Verified Firebase bearer token for the intended email | — | `200` with the invite token. `403` for a different or unverified account, or `410` if the reference or invite is unavailable. |
+
+The `emailEnabled` flag reports whether invite email delivery is configured. Both reading and rotating an active invite return this flag.
 
 Use the version returned with the invite shown in the confirmation. Send `version: null` when no link is active. Refresh with GET after a conflict or ambiguous network failure before trying again. If an active legacy link cannot be copied, its version is returned with `url: null` so the organizer can replace or revoke it.
 
