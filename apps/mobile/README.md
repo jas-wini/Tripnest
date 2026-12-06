@@ -36,3 +36,12 @@ Enable Firebase Email Link sign-in and authorize the public Tripnest web domain.
 Register the SHA-1 and SHA-256 of the Android signing certificate in Firebase for `com.tripnest.app`. The Expo config registers `/__/auth/links` on the project's default Firebase Hosting domain separately from the Tripnest invite host. Run Expo Prebuild and rebuild the APK after changing these settings. Verify that Android opens the Firebase Hosting link in Tripnest with the signing certificate used by the installed build.
 
 [Firebase Android email link setup](https://firebase.google.com/docs/auth/android/email-link-auth)
+
+## iOS setup
+
+Run `npm run ios` from `apps/mobile` with Xcode, CocoaPods, and an iOS Simulator installed. Use a reachable `EXPO_PUBLIC_API_ORIGIN`, such as `https://tripnest.site`. The Android emulator address `10.0.2.2` is specific to Android.
+
+- Register the iOS bundle ID `com.tripnest.app` in the existing Firebase project. Set `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` in `apps/mobile/.env.local` to the iOS OAuth client ID. Keep `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` for the shared Firebase credential flow. Expo adds the reversed iOS client ID as a callback URL scheme at prebuild.
+- For signed device builds, enable Associated Domains for the App ID in the Apple Developer team and enter the same Team ID in Firebase's iOS app settings. Confirm the Firebase Hosting domain serves `/.well-known/apple-app-site-association` for `/__/auth/links`.
+- Set `TRIPNEST_IOS_UNIVERSAL_LINK_HOST=tripnest.site` when building for the production invitation domain. Set `TRIPNEST_IOS_APPLE_TEAM_ID` in the web deployment and redeploy so `/.well-known/apple-app-site-association` advertises `/join/*`.
+- Regenerate the iOS native project and rebuild after changing OAuth or Associated Domains configuration. Verify Google sign-in, email sign-in, and HTTPS invitations on a signed iPhone build.

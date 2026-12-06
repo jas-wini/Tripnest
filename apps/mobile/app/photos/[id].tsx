@@ -1,13 +1,18 @@
+import { Directory } from "expo-file-system";
 import { Image } from "expo-image";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import type { User } from "firebase/auth";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, FlatList, Modal, Pressable, ScrollView, Text, View } from "react-native";
-import type { AlbumPhoto } from "../../../../src/lib/photos";
-import { apiOrigin, TripApiError, tripApi, type Trip } from "../../src/api";
+import { maxPhotoBytes, type AlbumPhoto } from "../../../../src/lib/photos";
+import { apiOrigin, TripApiError, tripApi, tripApiResponse, type Trip } from "../../src/api";
 import { PhotoUpload } from "../../src/photo-upload";
 import { useSession } from "../../src/session";
 import { Button, ErrorText, Icon, Screen, editorSheet, palette, styles, tripDateRange } from "../../src/ui";
+
+const photoExtensions: Readonly<Record<string, string>> = {
+  "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp",
+};
 
 type Page = { items: AlbumPhoto[]; nextCursor: string | null };
 
@@ -54,10 +59,13 @@ export default function Photos() {
   const [uploading, setUploading] = useState(false);
   const [current, setCurrent] = useState<string>();
   const [error, setError] = useState("");
+  const [downloading, setDownloading] = useState(false);
+  const [viewerMessage, setViewerMessage] = useState("");
   const [viewerError, setViewerError] = useState("");
   const [notice, setNotice] = useState("");
   const request = useRef<AbortController | null>(null);
   const deletePending = useRef(false);
+  const downloadRequest = useRef<AbortController | null>(null);
 
   const load = useCallback(async (cursor?: string) => {
     if (!user || !id) return;
@@ -103,20 +111,62 @@ export default function Photos() {
     return () => {
       request.current?.abort();
       request.current = null;
+      downloadRequest.current?.abort();
     };
   }, [load]));
 
   function view(photo?: AlbumPhoto) {
+    if (downloadRequest.current || deletePending.current) return;
+    setViewerMessage("");
     setViewerError("");
     setCurrent(photo?.id);
   }
 
+  async function download(photo: AlbumPhoto) {
+    if (!user || downloadRequest.current || deletePending.current) return;
+    const controller = new AbortController();
+    downloadRequest.current = controller;
+    setDownloading(true);
+    setViewerError("");
+    setViewerMessage("");
+    let file: { delete(): void } | undefined;
+    try {
+      const directory = await Directory.pickDirectoryAsync();
+      if (controller.signal.aborted) return;
+      const response = await tripApiResponse(user, `${root}/photos/${encodeURIComponent(photo.id)}/content`, {
+        signal: controller.signal,
+      });
+      const mime = response.headers.get("content-type")?.split(";")[0].trim().toLowerCase() ?? "";
+      const extension = Object.hasOwn(photoExtensions, mime) ? photoExtensions[mime] : undefined;
+      if (!extension || Number(response.headers.get("content-length")) > maxPhotoBytes) {
+        throw new Error("The server did not return a supported photo.");
+      }
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (controller.signal.aborted) return;
+      if (!bytes.length || bytes.length > maxPhotoBytes) throw new Error("The server did not return a supported photo.");
+      const destination = directory.createFile(`tripnest-${photo.id}-${Date.now()}.${extension}`, mime);
+      file = destination;
+      destination.write(bytes);
+      setViewerMessage("Photo saved to the selected folder.");
+    } catch (reason) {
+      if (file) {
+        try { file.delete(); } catch { /* The selected folder may no longer be writable. */ }
+      }
+      if (!controller.signal.aborted && (reason as { code?: string } | null)?.code !== "ERR_PICKER_CANCELLED") {
+        setViewerError(reason instanceof TripApiError ? reason.message : "Could not save the photo. Try again.");
+      }
+    } finally {
+      downloadRequest.current = null;
+      setDownloading(false);
+    }
+  }
+
   function remove(photo: AlbumPhoto) {
-    if (!user || deletePending.current) return;
+    if (!user || deletePending.current || downloadRequest.current) return;
     Alert.alert("Delete photo?", "This removes the photo from the shared album.", [
       { text: "Cancel", style: "cancel" },
       { text: "Delete", style: "destructive", onPress: () => {
-        if (deletePending.current) return;
+        if (deletePending.current || downloadRequest.current) return;
         deletePending.current = true;
         setRemoving(true);
         setViewerError("");
@@ -180,25 +230,30 @@ export default function Photos() {
     />
     {uploading && trip && user && <PhotoUpload user={user} tripId={trip.id} name={trip.name}
       onClose={() => setUploading(false)} onPublish={() => void load()} />}
-    {selected && user && <Modal visible transparent animationType="slide" onRequestClose={() => { if (!removing) view(); }}>
+    {selected && user && <Modal visible transparent animationType="slide" onRequestClose={() => { if (!removing && !downloading) view(); }}>
       <View style={editorSheet.backdrop}><View style={editorSheet.panel} accessibilityViewIsModal>
         <ScrollView contentContainerStyle={editorSheet.content}>
           <View style={[styles.row, { justifyContent: "space-between" }]}>
             <Text accessibilityRole="header" style={styles.label}>Photo {index + 1} of {photos.length}{page?.nextCursor ? "+" : ""}</Text>
-            <Button label="Close" plain disabled={removing} onPress={() => view()} />
+            <Button label="Close" plain disabled={removing || downloading} onPress={() => view()} />
           </View>
           <ViewerImage key={`${user.uid}:${selected.id}`} uri={photoUri(selected)}
             user={user} caption={selected.caption} onToken={setToken} />
           <View style={[styles.row, { justifyContent: "space-between" }]}>
-            <Button label="Previous" icon="chevron-left" secondary disabled={index === 0 || removing} onPress={() => view(photos[index - 1])} />
-            <Button label="Next photo" icon="chevron-right" secondary disabled={index >= photos.length - 1 || removing} onPress={() => view(photos[index + 1])} />
+            <Button label="Previous" icon="chevron-left" secondary disabled={index === 0 || removing || downloading} onPress={() => view(photos[index - 1])} />
+            <Button label="Next photo" icon="chevron-right" secondary disabled={index >= photos.length - 1 || removing || downloading} onPress={() => view(photos[index + 1])} />
           </View>
-          {index === photos.length - 1 && page?.nextCursor && <Button label="Load more photos" secondary disabled={busy || removing}
+          {index === photos.length - 1 && page?.nextCursor && <Button label="Load more photos" secondary disabled={busy || removing || downloading}
             onPress={() => void load(page.nextCursor ?? undefined)} />}
           {selected.caption ? <Text style={styles.heading}>{selected.caption}</Text> : null}
           <Text style={styles.small}>Uploaded by {selected.uploader} · {new Date(selected.createdAt).toLocaleDateString("en-GB")}</Text>
+          <Button label={downloading ? "Saving photo…" : "Download"} icon="file-download" secondary
+            disabled={downloading || removing} onPress={() => void download(selected)} />
+          {viewerMessage ? <Text accessibilityLiveRegion="polite" style={styles.small}>{viewerMessage}</Text> : null}
           {viewerError ? <ErrorText>{viewerError}</ErrorText> : null}
-          {selected.canDelete && <Button label="Delete photo" icon="delete-outline" secondary disabled={removing} onPress={() => remove(selected)} />}
+          {selected.canDelete && <View style={{ borderTopColor: palette.edge, borderTopWidth: 1, paddingTop: 6 }}>
+            <Button label="Delete photo" icon="delete-outline" plain disabled={removing || downloading} onPress={() => remove(selected)} />
+          </View>}
         </ScrollView>
       </View></View>
     </Modal>}

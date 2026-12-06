@@ -57,7 +57,7 @@ export default function ExpenseHistory() {
   }, [load]));
 
   return <Screen warm account={user?.displayName} back={() => router.dismissTo("/my-trips")}>
-    <View style={styles.row}><Icon name="account-balance-wallet" /><Text accessibilityRole="header" style={styles.title}>Expense history</Text></View>
+    <View style={styles.row}><Icon name="account-balance-wallet" /><Text accessibilityRole="header" style={[styles.title, styles.rowContent]}>Expense history</Text></View>
     <View style={[styles.card, styles.row]}>
       <Icon name="lock-outline" />
       <Text style={[styles.body, { flex: 1 }]}>Your personal expenses across trips. Only you can see them.</Text>
@@ -71,8 +71,8 @@ export default function ExpenseHistory() {
       <View style={styles.card}>
         <Text style={styles.heading}>Total personal spend</Text>
         {page.totals.length ? page.totals.map(({ currency, totalMinor }) => <View key={currency} style={[styles.row, { justifyContent: "space-between" }]}>
-          <Text style={styles.heading}>{minorAmount(totalMinor, currency)}</Text>
-          <Text style={styles.small}>{currency}</Text>
+          <Text style={[styles.heading, styles.rowContent]}>{minorAmount(totalMinor, currency)}</Text>
+          <Text style={[styles.small, styles.trailingAmount]}>{currency}</Text>
         </View>) : <Text style={styles.body}>No expenses recorded yet.</Text>}
         <Text style={styles.small}>{page.recordedTripCount} of {page.tripCount} trips have expenses</Text>
       </View>
@@ -80,7 +80,7 @@ export default function ExpenseHistory() {
       {!page.items.length && <View style={styles.card}><Text style={styles.body}>No trip ledgers yet.</Text></View>}
       {page.items.map(trip => <View key={trip.id} style={styles.card}>
         <View style={[styles.row, { justifyContent: "space-between", flexWrap: "wrap" }]}>
-          <Text style={styles.heading}>{trip.name}</Text>
+          <Text style={[styles.heading, { flexGrow: 1, flexShrink: 1 }]}>{trip.name}</Text>
           <View style={styles.badge}><Text style={styles.badgeText}>{trip.status === "archived" ? "Archived trip"
             : trip.status === "left" ? "You left this trip" : trip.role === "organizer" ? "Organizer" : "Traveler"}</Text></View>
         </View>

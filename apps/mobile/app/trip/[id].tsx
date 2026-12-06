@@ -1,12 +1,26 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { tripApi, type TripOverview } from "../../src/api";
 import { TripCover } from "../../src/cover";
 import { InviteShare } from "../../src/invite-share";
 import { TripSettings } from "../../src/trip-settings";
 import { useSession } from "../../src/session";
 import { Button, ErrorText, Icon, Screen, palette, styles, tripDateRange } from "../../src/ui";
+
+const tripSections = [
+  ["Itinerary", "/itinerary/[id]", "route"],
+  ["Ideas", "/ideas/[id]", "lightbulb-outline"],
+  ["Tasks", "/tasks/[id]", "task-alt"],
+  ["Expenses", "/expenses/[id]", "payments"],
+  ["Photos", "/photos/[id]", "photo-library"],
+  ["People", "/people/[id]", "group"],
+] as const;
+
+const sectionPill = {
+  minHeight: 44, flexShrink: 0, paddingHorizontal: 12, gap: 5,
+  borderWidth: 1, borderColor: palette.edge, borderRadius: 24, backgroundColor: palette.paper,
+};
 
 export default function Overview() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -32,19 +46,28 @@ export default function Overview() {
     {error && <><ErrorText>{error}</ErrorText><Button label="Retry" onPress={() => setAttempt(value => value + 1)} /></>}
     {!trip && !error && <Text style={styles.body}>Loading trip…</Text>}
     {trip && <>
-      <View style={{ gap: 7 }}>
-        <View style={[styles.row, { flexWrap: "wrap" }]}>
+      <View style={[styles.row, { alignItems: "flex-start" }]}>
+        <View style={[styles.rowContent, { gap: 7 }]}>
           <Text accessibilityRole="header" style={styles.title}>{trip.name}</Text>
+          <Text style={styles.body}>{trip.destination} · {tripDateRange(trip.startDate, trip.endDate)}</Text>
           <View style={styles.badge}><Text style={styles.badgeText}>{trip.role === "organizer" ? "Organizer" : "Traveler"}</Text></View>
         </View>
-        <Text style={styles.body}>{trip.destination} · {tripDateRange(trip.startDate, trip.endDate)}</Text>
+        {trip.role === "organizer" && user && <TripSettings trip={trip} user={user} key={trip.id}
+          onSaved={updated => setTrip(current => current && { ...current, ...updated, cover: updated.cover })}
+          onClosed={() => router.dismissTo("/my-trips")} />}
       </View>
-      <Button label="Ideas" icon="lightbulb-outline" secondary onPress={() => router.push({ pathname: "/ideas/[id]", params: { id: trip.id } })} />
-      <Button label="Itinerary" icon="route" secondary onPress={() => router.push({ pathname: "/itinerary/[id]", params: { id: trip.id } })} />
-      <Button label="Tasks" icon="task-alt" secondary onPress={() => router.push({ pathname: "/tasks/[id]", params: { id: trip.id } })} />
-      <Button label="Expenses" icon="payments" secondary onPress={() => router.push({ pathname: "/expenses/[id]", params: { id: trip.id } })} />
-      <Button label="Photos" icon="photo-library" secondary onPress={() => router.push({ pathname: "/photos/[id]", params: { id: trip.id } })} />
-      <Button label="People" icon="group" secondary onPress={() => router.push({ pathname: "/people/[id]", params: { id: trip.id } })} />
+      <ScrollView horizontal style={{ flexGrow: 0, flexShrink: 0 }}
+        contentContainerStyle={{ gap: 6, alignItems: "center" }} accessibilityLabel="Trip sections">
+        <View style={[styles.row, sectionPill, { backgroundColor: palette.header, borderColor: palette.header }]}>
+          <Icon name="dashboard" color={palette.paper} size={15} />
+          <Text style={[styles.badgeText, { color: palette.paper }]}>Overview</Text>
+        </View>
+        {tripSections.map(([label, pathname, icon]) => <Pressable key={pathname} accessibilityRole="button"
+          style={[styles.row, sectionPill]} onPress={() => router.push({ pathname, params: { id: trip.id } })}>
+          <Icon name={icon} size={15} />
+          <Text style={styles.badgeText}>{label}</Text>
+        </Pressable>)}
+      </ScrollView>
       <View style={styles.card}>
         <View style={styles.row}>
           <Icon name="schedule" />
@@ -76,9 +99,7 @@ export default function Overview() {
       </View>
       {trip.role === "organizer" && user && <InviteShare trip={trip} user={user}
         onManage={() => router.push({ pathname: "/people/[id]", params: { id: trip.id } })} />}
-      {trip.role === "organizer" && user && <TripSettings trip={trip} user={user} key={trip.id}
-        onSaved={updated => setTrip(current => current && { ...current, ...updated, cover: updated.cover })}
-        onClosed={() => router.dismissTo("/my-trips")} />}
+
     </>}
   </Screen>;
 }

@@ -2,7 +2,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { inviteTokenPattern } from "../../../../src/lib/trip-invite";
-import { tripApi, type Trip } from "../../src/api";
+import { TripApiError, tripApi, type Trip } from "../../src/api";
 import { signInWithGoogle } from "../../src/auth";
 import { TripCover } from "../../src/cover";
 import { useSession } from "../../src/session";
@@ -24,6 +24,7 @@ export default function JoinTrip() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [previewError, setPreviewError] = useState("");
+  const [unavailable, setUnavailable] = useState(false);
   const [actionError, setActionError] = useState("");
   const submitting = useRef(false);
   const focused = useRef<AbortController | null>(null);
@@ -34,6 +35,7 @@ export default function JoinTrip() {
     focused.current = controller;
     setPreview(undefined);
     setPreviewError("");
+    setUnavailable(!valid);
     if (valid) {
       setLoading(true);
       void tripApi<Preview>(user, "/api/invites/preview", {
@@ -46,7 +48,9 @@ export default function JoinTrip() {
           setPreview(data);
         }
       }).catch(error => {
-        if (!controller.signal.aborted) setPreviewError(error instanceof Error ? error.message : "Could not load the invite.");
+        if (controller.signal.aborted) return;
+        setUnavailable(error instanceof TripApiError && error.status === 410);
+        setPreviewError(error instanceof Error ? error.message : "Could not load the invite.");
       }).finally(() => {
         if (!controller.signal.aborted) setLoading(false);
       });
@@ -76,20 +80,32 @@ export default function JoinTrip() {
       });
       if (!signal.aborted) router.replace({ pathname: "/trip/[id]", params: { id: trip.id } });
     } catch (error) {
-      if (!signal.aborted) setActionError(error instanceof Error ? error.message : "Could not continue. Try again.");
+      if (signal.aborted) return;
+      const message = error instanceof Error ? error.message : "Could not continue. Try again.";
+      if (error instanceof TripApiError && error.status === 410) {
+        setPreview(undefined);
+        setUnavailable(true);
+        setPreviewError(message);
+      } else {
+        setActionError(message);
+      }
     } finally {
       submitting.current = false;
       setBusy(false);
     }
   }
 
+  const exit = () => router.dismissTo(user ? "/my-trips" : "/");
+
   return <Screen warm account={user?.displayName} backDisabled={busy}
-    back={() => router.dismissTo(user ? "/my-trips" : "/")}>
+    back={exit}>
     <View style={styles.badge}><Text style={styles.badgeText}>Shared trip invite</Text></View>
     {loading && <Text style={styles.body}>Loading invite…</Text>}
     {previewError ? <View style={styles.card}>
       <ErrorText>{previewError}</ErrorText>
-      {valid && <Button label="Retry" onPress={() => setAttempt(value => value + 1)} secondary />}
+      {unavailable
+        ? <Button label={user ? "Back to My Trips" : "Back to sign in"} onPress={exit} />
+        : <Button label="Retry" onPress={() => setAttempt(value => value + 1)} secondary />}
     </View> : null}
     {preview && <View style={styles.card}>
       <TripCover trip={preview} />
@@ -101,7 +117,7 @@ export default function JoinTrip() {
       <Button label={busy ? "Please wait…" : user ? "Join trip" : "Sign in with Google to join"}
         onPress={() => void proceed()} disabled={busy || loading} />
       {!user && <Button secondary label="Sign in with email to join" disabled={busy || loading}
-        onPress={() => router.push({ pathname: "/email-sign-in", params: { invite: token } })} />}
+        onPress={() => router.push({ pathname: "/email-sign-in", params: { invite: token, tripName: preview.name } })} />}
     </View>}
   </Screen>;
 }

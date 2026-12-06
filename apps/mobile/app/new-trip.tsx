@@ -4,7 +4,8 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { BackHandler, Pressable, Text, TextInput, View } from "react-native";
 import { tripDestinations } from "../../../src/lib/trip-destinations";
-import { normalizeTripInput, tripSubmissionKeyPattern } from "../../../src/lib/trip-input";
+import { isCalendarDate } from "../../../src/lib/trip-calendar";
+import { normalizeTripInput, tripSubmissionKeyPattern, type TripInput } from "../../../src/lib/trip-input";
 import { tripApi, type Trip } from "../src/api";
 import { useSession } from "../src/session";
 import { Button, ErrorText, Icon, Screen, palette, styles } from "../src/ui";
@@ -21,7 +22,7 @@ export default function NewTrip() {
   const router = useRouter();
   const { user } = useSession();
   const [values, setValues] = useState({ name: "", destination: "", startDate: "", endDate: "", currency: "" });
-  const [currencyError, setCurrencyError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof TripInput, string>>>({});
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [error, setError] = useState("");
   const saving = useRef(false);
@@ -43,11 +44,15 @@ export default function NewTrip() {
     if (!user || saving.current || !submittedFrom) return;
     const data = normalizeTripInput(values);
     setError("");
-    if (!/^[A-Z]{3}$/.test(data.currency)) {
-      setCurrencyError("Enter a three-letter currency code, such as INR.");
-      return;
-    }
-    if (fields.some(field => !data[field.key])) return setError("Complete all trip details.");
+    const errors: Partial<Record<keyof TripInput, string>> = {};
+    if (!data.name) errors.name = "Enter a trip name.";
+    if (!data.destination) errors.destination = "Enter a destination.";
+    if (!isCalendarDate(data.startDate)) errors.startDate = "Enter a start date as YYYY-MM-DD.";
+    if (!isCalendarDate(data.endDate)) errors.endDate = "Enter an end date as YYYY-MM-DD.";
+    else if (!errors.startDate && data.endDate < data.startDate) errors.endDate = "Use a date on or after the start date.";
+    if (!/^[A-Z]{3}$/.test(data.currency)) errors.currency = "Enter a three-letter code, such as INR.";
+    setFieldErrors(errors);
+    if (Object.keys(errors).length) return;
     saving.current = true;
     setBusy(true);
     try {
@@ -81,7 +86,11 @@ export default function NewTrip() {
     const clearPreset = key === "destination" && autoCurrency.current;
     if (key === "currency" || clearPreset) autoCurrency.current = false;
     setValues(current => ({ ...current, ...(clearPreset ? { currency: "" } : {}), [key]: value }));
-    if (key === "currency") setCurrencyError("");
+    setFieldErrors(previous => ({
+      ...previous, [key]: undefined,
+      ...(key === "startDate" ? { endDate: undefined } : {}),
+      ...(clearPreset ? { currency: undefined } : {}),
+    }));
     if (key === "destination") setShowSuggestions(true);
   }
 
@@ -89,11 +98,12 @@ export default function NewTrip() {
     const usePreset = autoCurrency.current || !values.currency.trim();
     autoCurrency.current = usePreset;
     setValues(current => ({ ...current, destination, ...(usePreset ? { currency } : {}) }));
-    if (usePreset) setCurrencyError("");
+    setFieldErrors(previous => ({ ...previous, destination: undefined, ...(usePreset ? { currency: undefined } : {}) }));
     setShowSuggestions(false);
   }
 
   function input(field: typeof fields[number]) {
+    const fieldError = fieldErrors[field.key];
     return <View key={field.key} style={{ gap: 5, flex: 1 }}>
       <Text style={styles.label}>{field.label}</Text>
       <TextInput style={styles.input} accessibilityLabel={field.label} placeholder={field.placeholder}
@@ -101,6 +111,7 @@ export default function NewTrip() {
         autoCapitalize={field.key === "currency" ? "characters" : "sentences"}
         onFocus={() => setShowSuggestions(field.key === "destination")}
         value={values[field.key]} onChangeText={value => changeField(field.key, value)} />
+      {fieldError ? <ErrorText>{fieldError}</ErrorText> : null}
       {field.key === "destination" && suggestions.map(([destination, currency]) =>
         <Pressable key={destination} accessibilityRole="button" accessibilityLabel={destination} disabled={busy}
           onPress={() => selectDestination(destination, currency)}
@@ -114,7 +125,14 @@ export default function NewTrip() {
   }
 
   const goBack = () => router.dismissTo("/my-trips");
-  return <Screen account={user?.displayName} back={goBack} backDisabled={busy}>
+  return <Screen account={user?.displayName} back={goBack} backDisabled={busy} footer={<>
+    {error ? <ErrorText>{error}</ErrorText> : null}
+    <View style={[styles.row, { alignItems: "stretch" }]}>
+      <View style={styles.rowContent}><Button label="Cancel" disabled={busy} secondary onPress={goBack} /></View>
+      <View style={{ flex: 2, minWidth: 0 }}><Button label={busy ? "Creating trip…" : "Create trip"}
+        icon="add-circle-outline" disabled={busy} onPress={() => void save()} /></View>
+    </View>
+  </>}>
     <View style={{ gap: 7 }}>
       <View style={styles.row}>
         <Icon name="luggage" size={26} />
@@ -131,12 +149,8 @@ export default function NewTrip() {
       </View>
       <View style={{ gap: 7, padding: 12, backgroundColor: palette.pink, borderRadius: 12 }}>
         {input(fields[4])}
-        {currencyError ? <ErrorText>{currencyError}</ErrorText> : null}
         <Text style={styles.small}>Currency is fixed after the trip is created.</Text>
       </View>
-      {error ? <ErrorText>{error}</ErrorText> : null}
-      <Button label={busy ? "Creating trip…" : "Create trip"} icon="add-circle-outline" disabled={busy} onPress={() => void save()} />
-      <View style={{ alignSelf: "center" }}><Button label="Cancel" disabled={busy} plain onPress={goBack} /></View>
     </View>
   </Screen>;
 }

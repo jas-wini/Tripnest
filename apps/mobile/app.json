@@ -5,8 +5,18 @@
     "scheme": "tripnest",
     "version": "0.1.0",
     "orientation": "portrait",
-    "platforms": ["android"],
-    "android": { "package": "com.tripnest.app" },
+    "icon": "./assets/app-icon.png",
+    "platforms": ["android", "ios"],
+    "ios": {
+      "bundleIdentifier": "com.tripnest.app"
+    },
+    "android": {
+      "package": "com.tripnest.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/app-icon-foreground.png",
+        "backgroundColor": "#49283E"
+      }
+    },
     "plugins": ["expo-router", "@react-native-google-signin/google-signin", ["expo-image-picker", { "microphonePermission": false, "cameraPermission": false }]]
   }
 }

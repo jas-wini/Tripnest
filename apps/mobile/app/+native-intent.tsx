@@ -1,7 +1,6 @@
-import { isFirebaseHostingLink } from "../src/email-auth";
+import { encodeEmailAction, isFirebaseHostingLink } from "../src/email-auth";
 
 export function redirectSystemPath({ path }: { path: string; initial: boolean }) {
-  // Expo Router decodes the query and useLocalSearchParams decodes its value again.
-  if (isFirebaseHostingLink(path)) return "/email-sign-in?action=" + encodeURIComponent(encodeURIComponent(path));
+  if (isFirebaseHostingLink(path)) return "/email-sign-in?encodedAction=" + encodeEmailAction(path);
   return path;
 }

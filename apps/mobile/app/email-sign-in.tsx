@@ -5,16 +5,19 @@ import { BackHandler, Text, TextInput, View } from "react-native";
 import { inviteTokenPattern } from "../../../src/lib/trip-invite";
 import { tripApi, TripApiError } from "../src/api";
 import { mobileAuth } from "../src/auth";
-import { emailLinkError, isEmailAddress, nativeContinuationEndpoint, readEmailAction, requestEmailLink } from "../src/email-auth";
+import { decodeEmailAction, emailLinkError, isEmailAddress, nativeContinuationEndpoint, readEmailAction, requestEmailLink } from "../src/email-auth";
 import { useSession } from "../src/session";
 import { Button, ErrorText, Screen, styles } from "../src/ui";
 
 export default function EmailSignInRoute() {
-  const { action, invite } = useLocalSearchParams<{ action?: string; invite?: string }>();
-  return <EmailSignIn key={action ?? invite ?? "request"} action={action} invite={invite} />;
+  const { action: legacyAction, encodedAction, invite, tripName } = useLocalSearchParams<{
+    action?: string; encodedAction?: string; invite?: string; tripName?: string;
+  }>();
+  const action = typeof encodedAction === "string" ? decodeEmailAction(encodedAction) : legacyAction;
+  return <EmailSignIn key={action ?? invite ?? "request"} action={action} invite={invite} tripName={invite && typeof tripName === "string" ? tripName.slice(0, 100) : undefined} />;
 }
 
-function EmailSignIn({ action, invite }: { action?: string; invite?: string }) {
+function EmailSignIn({ action, invite, tripName }: { action?: string; invite?: string; tripName?: string }) {
   const router = useRouter();
   const { user } = useSession();
   const [email, setEmail] = useState("");
@@ -96,7 +99,8 @@ function EmailSignIn({ action, invite }: { action?: string; invite?: string }) {
 
   return <Screen warm back={back} backDisabled={busy}>
     <View style={styles.card}>
-      <Text accessibilityRole="header" style={styles.title}>{action ? "Finish signing in" : "Sign in with email"}</Text>
+      <Text accessibilityRole="header" style={styles.title}>{action ? "Finish signing in" : sent ? "Check your email" : "Sign in with email"}</Text>
+      {tripName && !badLink ? <Text style={styles.heading}>{tripName}</Text> : null}
       {badLink ? <ErrorText>This sign-in link is invalid. Request a new link from Tripnest.</ErrorText> : null}
       {!badLink && !finished && (sent
         ? <>

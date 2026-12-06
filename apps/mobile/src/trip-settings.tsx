@@ -24,6 +24,7 @@ export function TripSettings({ trip, user, onSaved, onClosed }: {
   const [original, setOriginal] = useState(draft);
   const [originalCover, setOriginalCover] = useState<Cover>(trip.cover ?? null);
   const [cover, setCover] = useState<Cover>(originalCover);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -36,6 +37,7 @@ export function TripSettings({ trip, user, onSaved, onClosed }: {
     setOriginalCover(trip.cover ?? null);
     setCover(trip.cover ?? null);
     setError("");
+    setMenuOpen(false);
     setEditing(true);
   }
 
@@ -65,6 +67,7 @@ export function TripSettings({ trip, user, onSaved, onClosed }: {
   }
 
   async function close(action: CloseAction) {
+    if (busy) return;
     setError("");
     setBusy(true);
     try {
@@ -74,12 +77,14 @@ export function TripSettings({ trip, user, onSaved, onClosed }: {
       onClosed();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Could not confirm the change. Try again.");
+      setMenuOpen(true);
     } finally {
       setBusy(false);
     }
   }
 
   function confirm(action: CloseAction) {
+    setMenuOpen(false);
     const label = action === "archive" ? "Archive trip" : "Delete trip";
     const message = action === "archive"
       ? "This removes the trip from everyone’s My Trips and revokes its invite. Members can still access their personal expenses."
@@ -105,48 +110,84 @@ export function TripSettings({ trip, user, onSaved, onClosed }: {
     </View>;
   }
 
-  return <View style={styles.card}>
-    <Text accessibilityRole="header" style={styles.heading}>Trip settings</Text>
-    <Button label="Edit trip details" icon="edit" onPress={startEditing} disabled={busy} secondary />
-    <Button label="Archive trip" onPress={() => confirm("archive")} disabled={busy} secondary />
-    <Button label="Delete trip" onPress={() => confirm("delete")} disabled={busy} secondary />
-    {!editing && error ? <ErrorText>{error}</ErrorText> : null}
-    <Modal visible={editing} animationType="slide" transparent onRequestClose={cancelEditing}>
+  return <>
+    <Pressable accessibilityRole="button" accessibilityLabel="Trip settings"
+      accessibilityState={{ disabled: busy, expanded: menuOpen }} disabled={busy}
+      onPress={() => { setError(""); setMenuOpen(true); }}
+      style={({ pressed }) => [sheet.settingsButton, (busy || pressed) && styles.disabled]}>
+      <Icon name="settings" />
+    </Pressable>
+    <Modal visible={menuOpen || editing} animationType="slide" transparent
+      onRequestClose={editing ? cancelEditing : () => setMenuOpen(false)}>
       <View style={sheet.backdrop}>
+        {menuOpen && <Pressable
+          style={StyleSheet.absoluteFill}
+          accessible={false}
+          onPress={() => setMenuOpen(false)}
+        />}
         <View style={sheet.panel} accessibilityViewIsModal>
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={sheet.content}>
+          {menuOpen && <ScrollView contentContainerStyle={sheet.menu}>
             <View style={styles.row}>
-              <Pressable accessibilityRole="button" accessibilityLabel="Back" accessibilityState={{ disabled: busy }}
-                disabled={busy} onPress={cancelEditing} style={[styles.topBack, busy && styles.disabled]}>
-                <Icon name="arrow-back" />
-              </Pressable>
-              <Text accessibilityRole="header" style={styles.heading}>Edit trip details</Text>
+              <Text accessibilityRole="header" style={[styles.heading, styles.rowContent]}>Trip settings</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close trip settings" onPress={() => setMenuOpen(false)}
+                style={sheet.menuClose}><Icon name="close" /></Pressable>
             </View>
-            {input(fields[0])}
-            {input(fields[1])}
-            <View style={[styles.row, { alignItems: "flex-start", gap: 12 }]}>
-              {input(fields[2])}
-              {input(fields[3])}
+            {error ? <View style={{ paddingVertical: 8 }}><ErrorText>{error}</ErrorText></View> : null}
+            <Pressable accessibilityRole="button" onPress={startEditing} style={[styles.row, sheet.menuAction]}>
+              <Icon name="edit" />
+              <Text style={[styles.label, styles.rowContent]}>Edit trip details</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" onPress={() => confirm("archive")} style={[styles.row, sheet.menuAction]}>
+              <Icon name="archive" />
+              <Text style={[styles.label, styles.rowContent]}>Archive trip</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" onPress={() => confirm("delete")} style={[styles.row, sheet.menuAction]}>
+              <Icon name="delete-outline" color={palette.red} />
+              <Text style={[styles.label, styles.rowContent, { color: palette.red }]}>Delete trip</Text>
+            </Pressable>
+          </ScrollView>}
+          {editing && <>
+            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={sheet.content}>
+              <View style={styles.row}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Back" accessibilityState={{ disabled: busy }}
+                  disabled={busy} onPress={cancelEditing} style={[styles.topBack, busy && styles.disabled]}>
+                  <Icon name="arrow-back" />
+                </Pressable>
+                <Text accessibilityRole="header" style={styles.heading}>Edit trip details</Text>
+              </View>
+              {input(fields[0])}
+              {input(fields[1])}
+              <View style={[styles.row, { alignItems: "flex-start", gap: 12 }]}>
+                {input(fields[2])}
+                {input(fields[3])}
+              </View>
+              <Text style={styles.label}>Trip cover</Text>
+              {originalCover === "upload" && <Button label="Keep uploaded photo" onPress={() => setCover("upload")} disabled={busy} selected={cover === "upload"} secondary />}
+              <Button label="Automatic" onPress={() => setCover(null)} disabled={busy} selected={cover === null} secondary />
+              {(Object.keys(tripCovers) as BuiltInCover[]).map(key =>
+                <Button key={key} label={tripCovers[key].label} onPress={() => setCover(key)} disabled={busy} selected={cover === key} secondary />
+              )}
+              {error ? <ErrorText>{error}</ErrorText> : null}
+            </ScrollView>
+            <View style={sheet.actions}>
+              <View style={{ flex: 1 }}><Button label="Cancel" onPress={cancelEditing} disabled={busy} secondary /></View>
+              <View style={{ flex: 1 }}><Button label={busy ? "Saving…" : "Save changes"} onPress={() => void save()} disabled={busy} /></View>
             </View>
-            <Text style={styles.label}>Trip cover</Text>
-            {originalCover === "upload" && <Button label="Keep uploaded photo" onPress={() => setCover("upload")} disabled={busy} selected={cover === "upload"} secondary />}
-            <Button label="Automatic" onPress={() => setCover(null)} disabled={busy} selected={cover === null} secondary />
-            {(Object.keys(tripCovers) as BuiltInCover[]).map(key =>
-              <Button key={key} label={tripCovers[key].label} onPress={() => setCover(key)} disabled={busy} selected={cover === key} secondary />
-            )}
-            {error ? <ErrorText>{error}</ErrorText> : null}
-          </ScrollView>
-          <View style={sheet.actions}>
-            <View style={{ flex: 1 }}><Button label="Cancel" onPress={cancelEditing} disabled={busy} secondary /></View>
-            <View style={{ flex: 1 }}><Button label={busy ? "Saving…" : "Save changes"} onPress={() => void save()} disabled={busy} /></View>
-          </View>
+          </>}
         </View>
       </View>
     </Modal>
-  </View>;
+  </>;
 }
 
 const sheet = StyleSheet.create({
+  settingsButton: {
+    width: 44, height: 44, borderRadius: 22, flexShrink: 0,
+    alignItems: "center", justifyContent: "center", backgroundColor: palette.pink,
+  },
+  menu: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 20 },
+  menuClose: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  menuAction: { minHeight: 48, paddingVertical: 8, borderTopWidth: 1, borderTopColor: palette.edge },
   backdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: "#31132870" },
   panel: { maxHeight: "88%", backgroundColor: palette.paper, borderTopLeftRadius: 20, borderTopRightRadius: 20 },
   content: { padding: 20, gap: 13 },

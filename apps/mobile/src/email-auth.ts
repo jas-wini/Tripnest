@@ -1,4 +1,5 @@
 import { ActionCodeURL, sendSignInLinkToEmail } from "firebase/auth";
+import { Platform } from "react-native";
 import { inviteContinuationPath, inviteTokenPattern } from "../../../src/lib/trip-invite";
 import { apiOrigin, tripApi } from "./api";
 import { mobileAuth } from "./auth";
@@ -20,6 +21,20 @@ function hostingOrigin() {
 export function isFirebaseHostingLink(link: string) {
   const origin = hostingOrigin();
   return Boolean(origin && link.startsWith(origin + hostingPath + "?"));
+}
+
+// Expo Router decodes query values before the screen reads them. Keep the
+// Firebase wrapper's percent escapes opaque until the email screen opens.
+export function encodeEmailAction(link: string) {
+  return encodeURIComponent(link).replace(/~/g, "%7E").replace(/%/g, "~");
+}
+
+export function decodeEmailAction(value: string) {
+  try {
+    return decodeURIComponent(value.replace(/~/g, "%"));
+  } catch {
+    return value;
+  }
 }
 
 export function isEmailAddress(email: string) {
@@ -59,7 +74,9 @@ export async function requestEmailLink(email: string, token?: string) {
   await sendSignInLinkToEmail(auth, email, {
     url: origin + path,
     handleCodeInApp: true,
-    android: { packageName: "com.tripnest.app", installApp: false },
+    ...(Platform.OS === "ios"
+      ? { iOS: { bundleId: "com.tripnest.app" } }
+      : { android: { packageName: "com.tripnest.app", installApp: false } }),
   });
 }
 

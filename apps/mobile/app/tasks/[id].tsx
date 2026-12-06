@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import type { Task } from "../../../../src/lib/tasks";
 import { tripApi, type Trip } from "../../src/api";
 import { useSession } from "../../src/session";
@@ -79,7 +79,7 @@ export default function Tasks() {
       <Text style={styles.heading}>{trip.name}</Text>
       <Text style={styles.small}>{trip.destination} · {tripDateRange(trip.startDate, trip.endDate)}</Text>
     </View>}
-    <View style={styles.row}><Icon name="task-alt" /><Text accessibilityRole="header" style={styles.title}>Trip Checklist</Text></View>
+    <View style={styles.row}><Icon name="task-alt" /><Text accessibilityRole="header" style={[styles.title, styles.rowContent]}>Trip Checklist</Text></View>
     {progress && <View style={styles.card}>
       <Text style={styles.label}>{progress.done} of {progress.total} done ({percent}%)</Text>
       <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: percent }}
@@ -88,15 +88,15 @@ export default function Tasks() {
       </View>
     </View>}
     {organizer && <Button label="New task" icon="add" onPress={() => setEditor({ kind: "create" })} />}
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }}
-      contentContainerStyle={{ alignItems: "center", gap: 8 }}>
+    <View style={[styles.row, { flexWrap: "wrap", gap: 6 }]}>
       {filters.map(([key, label, count]) => <Button key={key} label={count === undefined ? label : `${label} (${count})`}
-        secondary selected={filter === key} disabled={filter === key} onPress={() => {
+        compact secondary selected={filter === key} onPress={() => {
+          if (filter === key) return;
           setPage(undefined);
           setFilter(key);
           setFeedback("");
         }} />)}
-    </ScrollView>
+    </View>
     {feedback ? <Text style={styles.body} accessibilityLiveRegion="polite">{feedback}</Text> : null}
     {error ? <><ErrorText>{error}</ErrorText><Button label="Retry" secondary onPress={() => void load()} /></> : null}
     {busy && <Text style={styles.body}>Loading tasks…</Text>}

@@ -131,10 +131,14 @@ export default function Expenses() {
       <Text style={styles.heading}>{trip.name}</Text>
       <Text style={styles.small}>{trip.destination ? `${trip.destination} · ` : ""}{tripDateRange(trip.startDate, trip.endDate)}</Text>
     </View>}
-    <View style={styles.row}><Icon name="account-balance-wallet" /><Text accessibilityRole="header" style={styles.title}>{group ? "Group Expenses" : "Personal Expenses"}</Text></View>
-    {(trip?.active || group) && <View style={[styles.row, { flexWrap: "wrap" }]}>
-      <Button label="Personal" icon="account-balance-wallet" secondary selected={!group} disabled={!group || removing} onPress={() => changeLedger("personal")} />
-      {trip?.active && <Button label="Group" icon="groups" secondary selected={group} disabled={group || removing} onPress={() => changeLedger("group")} />}
+    <View style={styles.row}><Icon name="account-balance-wallet" /><Text accessibilityRole="header" style={[styles.title, styles.rowContent]}>{group ? "Group Expenses" : "Personal Expenses"}</Text></View>
+    {(trip?.active || group) && <View style={[styles.row, { alignItems: "stretch" }]}>
+      <View style={styles.rowContent}>
+        <Button label="Personal" secondary selected={!group} disabled={removing} onPress={() => { if (group) changeLedger("personal"); }} />
+      </View>
+      {trip?.active && <View style={styles.rowContent}>
+        <Button label="Group" secondary selected={group} disabled={removing} onPress={() => { if (!group) changeLedger("group"); }} />
+      </View>}
     </View>}
     <View style={[styles.card, styles.row]}><Icon name={group ? "groups" : "lock-outline"} />
       <Text style={[styles.small, { flex: 1 }]}>{group ? "Active trip members can see these payments." : "Only you can see your personal expenses."}</Text>
@@ -148,8 +152,8 @@ export default function Expenses() {
       <Text style={styles.small}>{page.count} {page.count === 1 ? "expense" : "expenses"} recorded</Text>
       {summary.byCategory.length > 0 && <Text style={styles.label}>By category</Text>}
       {summary.byCategory.map(({ category, totalMinor }) => <View key={category} style={[styles.row, { justifyContent: "space-between" }]}>
-        <Text style={styles.body}>{expenseCategories[category]}</Text>
-        <Text style={styles.label}>{minorAmount(totalMinor, summary.currency)}</Text>
+        <Text style={[styles.body, styles.rowContent]}>{expenseCategories[category]}</Text>
+        <Text style={[styles.label, styles.trailingAmount]}>{minorAmount(totalMinor, summary.currency)}</Text>
       </View>)}
     </View>}
     <Text accessibilityRole="header" style={styles.heading}>{focused ? "Expense details" : "Expense ledger"}</Text>
@@ -169,9 +173,9 @@ export default function Expenses() {
     {trip && page?.items.map(expense => {
       const canEdit = trip.active && (!group || trip.role === "organizer" || (!!user && expense.createdBy === user.uid));
       return <View key={expense.id} style={styles.card}>
-        <View style={[styles.row, { justifyContent: "space-between" }]}>
-          <Text style={[styles.heading, { flex: 1 }]}>{expense.description}</Text>
-          <Text style={styles.label}>{minorAmount(expense.amountMinor, trip.currency)}</Text>
+        <View style={[styles.row, { alignItems: "flex-start" }]}>
+          <Text style={[styles.heading, styles.rowContent]}>{expense.description}</Text>
+          <Text style={[styles.heading, styles.trailingAmount]}>{minorAmount(expense.amountMinor, trip.currency)}</Text>
         </View>
         <Text style={styles.small}>{tripDateRange(expense.paymentDate, expense.paymentDate)} · {expenseCategories[expense.category]}</Text>
         {group && <Text style={styles.small}>Paid by {expense.payerDisplayName || "Tripnest traveler"}{expense.payerId === user?.uid ? " (you)" : ""}</Text>}
